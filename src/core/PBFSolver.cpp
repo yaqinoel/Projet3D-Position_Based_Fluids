@@ -9,7 +9,7 @@
 
 // initialize solver with particles
 PBFSolver::PBFSolver(const float density, const std::vector<Particle>& initialParticles, BoxContainer box, SimulationParams params)
-    : restDensity(density), particles(initialParticles), container(box), params(params), searchEngine(params.kernelRadius) {
+    : restDensity(density), particles(initialParticles), container(box), params(params), searchEngine(params.kernelRadius, particles.size()) {
     std::cout<< "Initialized solver with " << particles.size() << " particles" << std::endl;
 }
 
@@ -49,14 +49,15 @@ void PBFSolver::step(float dt) {
         containerShrank = false;
     }
 
-    // find neighboring particles
-    searchEngine.runSearch(predictPositions);
-
     deltaPositions.resize(particles.size());
     const float restDensityInv = 1.0f / restDensity;
     const float h = params.kernelRadius;
 
+    // find neighboring particles
+    searchEngine.runSearch(predictPositions);
+
     while (iteration < params.numInteration) {
+
         // estimate density and solve each density constraint.
         for (std::size_t i = 0; i < particles.size(); ++i) {
             const glm::vec3& position = predictPositions[i];

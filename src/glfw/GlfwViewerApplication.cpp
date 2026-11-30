@@ -103,7 +103,7 @@ int main() {
         settings.kernelRadius = 2.0f * settings.particleSpacing;
         settings.containerWidthCycleDuration = 1.0f;
         // settings.particleSamplingMode = ParticleSamplingMode::ByCount;
-        // settings.particleCount = 4000;
+        // settings.particleCount = 20000;
 
         // initialize simulation scene
         SimulationScene scene{

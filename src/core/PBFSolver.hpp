@@ -31,5 +31,5 @@ private:
     BoxContainer container; // container for particles
     bool containerShrank = false;
     SimulationParams params; // parameters for simulation
-    NeighborSearchEngine searchEngine;
+    NeighborSearchEngineHashGrid searchEngine;
 };

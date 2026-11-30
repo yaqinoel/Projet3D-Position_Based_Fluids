@@ -13,6 +13,11 @@ enum class ParticleSamplingMode {
     ByCount
 };
 
+enum class SearchEngineType {
+    BruteForce,
+    HashGrid
+};
+
 // all simulation parameters
 struct SimulationParams {
     bool useArtificialPressure = true;
@@ -27,7 +32,7 @@ struct SimulationParams {
     float fixedTimeStep = 1.0f / 120.0f; // simulation fixed step time
     float containerWidthCycleDuration = 1.0f; // seconds per cycle, zero keeps the width fixed
     float kernelRadius = 0.3f;
-    float epsilon_cfm = 25;
+    float epsilon_cfm = 250;
     float damping = 0.999f;
     float s_corr_k = 0.002f;
     float coeff_delta_q = 0.2f;
@@ -36,4 +41,6 @@ struct SimulationParams {
 
     std::size_t particleCount = 10000;  // particle numbers when initialize particles
     glm::vec3 gravity {0.0f, -9.81f, 0.0f };    // gravity
+
+    SearchEngineType searchEngineType = SearchEngineType::HashGrid;
 };
