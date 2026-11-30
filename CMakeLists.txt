@@ -27,10 +27,11 @@ target_compile_features(pbf_core PUBLIC cxx_std_17)
 target_link_libraries(pbf_core PUBLIC glm::glm)
 
 
+# ancien projet, pas toucher
 # project executable target
-add_executable(Projet3D_PBF src/main.cpp)
-target_compile_features(Projet3D_PBF PRIVATE cxx_std_17)
-target_link_libraries(Projet3D_PBF PRIVATE pbf_core)
+# add_executable(Projet3D_PBF src/main.cpp)
+# target_compile_features(Projet3D_PBF PRIVATE cxx_std_17)
+# target_link_libraries(Projet3D_PBF PRIVATE pbf_core)
 
 
 # GLFW app target

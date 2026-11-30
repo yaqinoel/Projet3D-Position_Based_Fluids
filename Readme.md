@@ -13,9 +13,9 @@ A course project to reproduce the Position Based Fluids (PBF) method.
 Run these commands from the project root
 
 ```bash
-    cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-    cmake --build build --parallel
-    ./build/pbf_glfw
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --parallel
+./build/pbf_glfw
 ```
 
 Run `./build/pbf_glfw` to open the viewer or `./build/Projet3D_PBF` to run the command-line demo.

@@ -22,6 +22,7 @@
 /.vscode/
 /CMakeLists.txt.user*
 *.suo
+/.qtcreator/
 
 # Operating system files
 .DS_Store
