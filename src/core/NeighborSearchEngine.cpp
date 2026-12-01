@@ -1,7 +1,10 @@
 #include "NeighborSearchEngine.hpp"
 
-#include <set>
+#include <algorithm>
+#include <array>
 #include <glm/geometric.hpp>
+#include <set>
+#include <stdexcept>
 
 NeighborSearchEngine::NeighborSearchEngine(float radius)
     : searchRadius(radius) {
