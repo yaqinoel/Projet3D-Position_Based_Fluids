@@ -1,5 +1,7 @@
 #include "ParticleRender.hpp"
 
+#include <stdexcept>
+
 // constructor for particle render
 ParticleRender::ParticleRender() {
     // create VAO and VBO
@@ -31,23 +33,27 @@ ParticleRender::~ParticleRender() {
 
 
 // upload particles data to GPU
-void ParticleRender::upload(const std::vector<Particle>& particles) {
-    // collect positions of particles
-    std::vector<float> particleData;
-    particleData.reserve(particles.size() * 4);
-
-    for (const Particle& particle : particles) {
-        particleData.push_back(particle.position.x);
-        particleData.push_back(particle.position.y);
-        particleData.push_back(particle.position.z);
-        particleData.push_back(particle.initialHeight);
+void ParticleRender::upload(const std::vector<Particle>& particles,
+                            const std::vector<float>* debugValues) {
+    if (debugValues && debugValues->size() != particles.size()) {
+        throw std::invalid_argument("Each particle needs one debug value");
     }
 
-    const auto sizeInBytes = static_cast<GLsizeiptr>(particleData.size() * sizeof(float));
+    vertexData.clear();
+    vertexData.reserve(particles.size() * 4);
+    for (std::size_t i = 0; i < particles.size(); ++i) {
+        const auto& position = particles[i].position;
+        vertexData.push_back(position.x);
+        vertexData.push_back(position.y);
+        vertexData.push_back(position.z);
+        vertexData.push_back(debugValues ? (*debugValues)[i] : 0.0f);
+    }
+
+    const auto sizeInBytes = static_cast<GLsizeiptr>(vertexData.size() * sizeof(float));
 
     // upload positions to vbo (gpu)
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glBufferData(GL_ARRAY_BUFFER, sizeInBytes, particleData.data(), GL_STATIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, sizeInBytes, vertexData.data(), GL_STREAM_DRAW);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 
     particleCount = static_cast<GLsizei>(particles.size());

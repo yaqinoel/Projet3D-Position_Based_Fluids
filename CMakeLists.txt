@@ -18,6 +18,7 @@ add_library(pbf_core STATIC
     src/core/NeighborSearchEngine.cpp
     src/core/PBFSolver.cpp
     src/core/SimulationManager.cpp
+    src/core/SimulationDebug.cpp
     src/core/kernelFunctions.cpp
 )
 target_include_directories(pbf_core PUBLIC

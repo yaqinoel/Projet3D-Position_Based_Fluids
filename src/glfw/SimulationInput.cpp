@@ -10,18 +10,17 @@ void onSimulationKey(GLFWwindow* window, int key, int, int action, int) {
         return;
     }
 
-    // get pointer of simulation manager from window
-    auto* simulationManager = static_cast<SimulationManager*>(glfwGetWindowUserPointer(window));
+    auto& simulation = *static_cast<SimulationManager*>(glfwGetWindowUserPointer(window));
 
     switch (key) {
         case GLFW_KEY_SPACE:    // change pause state
-            simulationManager->togglePause();
+            simulation.togglePause();
             break;
         case GLFW_KEY_R:    // reset simulation
-            simulationManager->reset();
+            simulation.reset();
             break;
         case GLFW_KEY_P:    // one step execution
-            simulationManager->oneStepRequest();
+            simulation.oneStepRequest();
             break;
         default:
             return;
@@ -32,6 +31,6 @@ void onSimulationKey(GLFWwindow* window, int key, int, int action, int) {
 
 // bind key call back
 void bindSimulationInput(GLFWwindow* window, SimulationManager& simulation) {
-    glfwSetWindowUserPointer(window, &simulation);  // set pointer of simulation manager to window
+    glfwSetWindowUserPointer(window, &simulation);
     glfwSetKeyCallback(window, onSimulationKey);
 }

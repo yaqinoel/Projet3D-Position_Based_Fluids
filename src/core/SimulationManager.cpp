@@ -17,6 +17,9 @@ SimulationManager::SimulationManager(SimulationScene scene, SimulationParams set
 // reset all particles in solver to initial state
 void SimulationManager::reset() {
     solver.setParticles(initialParticles);
+    for (auto& entry : debugFields) {
+        entry.second.valid = false;
+    }
     solver.setContainer(simulationScene.container);
     containerWidthCycleTime = 0.0;
     isPaused = true;
@@ -44,6 +47,11 @@ void SimulationManager::updateSimulation(float /*frameDt*/) {
     }
 
     solver.step(dt);
+    for (auto& [mode, field] : debugFields) {
+        if (mode != DebugMode::InitialHeight) {
+            field.valid = false;
+        }
+    }
     stepRequested = false;
 }
 
@@ -66,4 +74,23 @@ void SimulationManager::togglePause() {
 void SimulationManager::oneStepRequest() {
     isPaused = true;
     stepRequested = true;
+}
+
+const std::vector<float>* SimulationManager::getDebugValues(DebugMode mode) {
+    auto& field = debugFields[mode];
+    if (field.valid) {
+        return &field.values;
+    }
+
+    if (mode == DebugMode::InitialHeight) {
+        const float bottomY = simulationScene.fluids.getInitialShapeBottomY();
+        field.values.resize(initialParticles.size());
+        for (std::size_t i = 0; i < initialParticles.size(); ++i) {
+            field.values[i] = initialParticles[i].position.y - bottomY;
+        }
+        field.valid = true;
+    } else {
+        field.valid = solver.readDebugValues(mode, field.values);
+    }
+    return field.valid ? &field.values : nullptr;
 }

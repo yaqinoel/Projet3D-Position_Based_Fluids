@@ -1,3 +1,4 @@
+#include <cmath>
 #include <iostream>
 
 #include "PBFSolver.hpp"
@@ -9,7 +10,20 @@
 
 // initialize solver with particles
 PBFSolver::PBFSolver(const float density, const std::vector<Particle>& initialParticles, BoxContainer box, SimulationParams params)
-    : restDensity(density), particles(initialParticles), container(box), params(params), searchEngine(params.kernelRadius, particles.size()) {
+    : restDensity(density),
+    numParticles(initialParticles.size()),
+    particles(initialParticles),
+    container(box),
+    params(params),
+    searchEngine(params.kernelRadius, particles.size()),
+    predictPositions(numParticles, glm::vec3(0.0f)),
+    deltaPositions(numParticles, glm::vec3(0.0f)),
+    density(numParticles, 0.0f),
+    lamda(numParticles, 0.0f),
+    vorticity(numParticles, glm::vec3(0.0f)),
+    xsphVelocityCorrection(numParticles, glm::vec3(0.0f)),
+    constraintDensity(numParticles, 0.0f)
+{
     std::cout<< "Initialized solver with " << particles.size() << " particles" << std::endl;
 }
 
@@ -108,7 +122,7 @@ void PBFSolver::step(float dt) {
             deltaPositions[i] = restDensityInv * correction;
         }
 
-        // apply the position and wall corrections together.
+        // apply the position and with corrections together.
         for (std::size_t i = 0; i < particles.size(); ++i) {
             predictPositions[i] = glm::clamp(predictPositions[i] + deltaPositions[i], boxMin, boxMax);
         }
@@ -179,7 +193,7 @@ void PBFSolver::step(float dt) {
         auto& p = particles[i];
         p.position = predictPositions[i];
     }
-
+    hasStepData = true;
 }
 
 
@@ -187,6 +201,7 @@ void PBFSolver::step(float dt) {
 void PBFSolver::setParticles(const std::vector<Particle>& newParticles) {
     std::cout<< "Reset solver with " << particles.size() << " particles" << std::endl;
     particles = newParticles;
+    hasStepData = false;
 }
 
 
@@ -205,8 +220,55 @@ const BoxContainer& PBFSolver::getContainer() const {
     return container;
 }
 
-// get all particles, just for read, only the solver can change particles attributions
-[[nodiscard]]
 const std::vector<Particle>& PBFSolver::getParticles() const {
     return particles;
+}
+
+bool PBFSolver::readDebugValues(DebugMode mode, std::vector<float>& values) const {
+    if (mode == DebugMode::Velocity) {
+        values.resize(particles.size());
+        for (std::size_t i = 0; i < particles.size(); ++i) {
+            values[i] = glm::length(particles[i].velocity);
+        }
+        return true;
+    }
+
+    if (!hasStepData) {
+        return false;
+    }
+
+    const auto writeMagnitudes = [&values](const std::vector<glm::vec3>& vectors, float scale) {
+        values.resize(vectors.size());
+        for (std::size_t i = 0; i < vectors.size(); ++i) {
+            values[i] = scale * glm::length(vectors[i]);
+        }
+    };
+
+    switch (mode) {
+        case DebugMode::LocalDensity:
+            if (params.numInteration == 0) return false;
+            values = density;
+            return true;
+        case DebugMode::Vorticity:
+            if (!params.useVortivityConfinement) return false;
+            writeMagnitudes(vorticity, 1.0f);
+            return true;
+        case DebugMode::Correction:
+            if (params.numInteration == 0) return false;
+            // Relative magnitude of the final Jacobi correction, before wall clamping.
+            writeMagnitudes(deltaPositions, 1.0f / params.kernelRadius);
+            return true;
+        case DebugMode::Lambda:
+            if (params.numInteration == 0) return false;
+            values = lamda;
+            return true;
+        case DebugMode::XSPHCorrection:
+            if (!params.useXSPH) return false;
+            writeMagnitudes(xsphVelocityCorrection, std::abs(params.xsph_c));
+            return true;
+        case DebugMode::InitialHeight:
+        case DebugMode::Velocity:
+            return false;
+    }
+    return false;
 }

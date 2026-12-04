@@ -1,6 +1,6 @@
 #version 330 core
 
-in vec3 initialColor;   // initialColor from vertex shader
+in vec3 debugColor;
 out vec4 color;
 
 void main(){
@@ -10,6 +10,6 @@ void main(){
         discard;
     }
 
-    color = vec4(initialColor, 1.0);
+    color = vec4(debugColor, 1.0);
 
 }

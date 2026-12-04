@@ -19,6 +19,7 @@ public:
 
     float getDensity() const;
     float getInitialShapeHeight() const;
+    float getInitialShapeBottomY() const;
 
 private:
     float density;

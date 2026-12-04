@@ -4,6 +4,7 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <string>
 #include <glm/geometric.hpp>
 #include <glm/gtc/random.hpp>
 
@@ -60,24 +61,6 @@ bool initializeOpenGL(GLFWwindow* window) {
 }
 
 
-// create particles for test
-std::vector<Particle> createParticles(const int num_particles = 100000) {
-    std::vector<Particle> particles;
-    particles.resize(num_particles);
-
-    // set all particles randomly in a cube
-    for (int i = 0; i < num_particles; i++) {
-        particles[i].mass = 1.0f;
-        particles[i].velocity = glm::vec3(0.0f);
-        const glm::vec3 random = glm::linearRand(glm::vec3(-1.0f), glm::vec3(1.0f));
-        const glm::vec3 halfSize{0.5f, 1.5f, 0.5f};
-        const glm::vec3 center{0.0f, 2.5f, 0.0f};
-        particles[i].position = center + halfSize * random;
-    }
-
-    return particles;
-}
-
 int main() {
     GLFWwindow* window = createWindow();
 
@@ -99,9 +82,8 @@ int main() {
         // simulation setting
         SimulationParams settings;
         settings.particleSamplingMode = ParticleSamplingMode::BySpacing;
-        settings.particleSpacing = 0.125f;
         settings.kernelRadius = 2.0f * settings.particleSpacing;
-        settings.containerWidthCycleDuration = 1.0f;
+        // settings.containerWidthCycleDuration = 1.0f;
         // settings.particleSamplingMode = ParticleSamplingMode::ByCount;
         // settings.particleCount = 20000;
 
@@ -111,18 +93,17 @@ int main() {
             BoxContainer{{0.0f, 0.0f, 0.0f},{2.0f, 3.0f, 2.0f}}
         };
 
-        particleShader.use();
-        particleShader.setFloat("initialShapeHeight", scene.fluids.getInitialShapeHeight());
-
         Shader containerShader{shaderDir / "container.vert", shaderDir / "container.frag"};
         BoxContainerRender containerRender;
 
         // initialize simulation manager
         SimulationManager simulationManager(scene, settings);
-        bindSimulationInput(window, simulationManager); // bind input key with simulation manager
+        bindSimulationInput(window, simulationManager);
+        const auto display = debugDisplay(settings.debugMode, scene.fluids);
+        const std::string title = std::string("PBF Viewer | ") + display.label;
+        glfwSetWindowTitle(window, title.c_str());
 
-        // upload particles and container to GPU
-        particleRender.upload(simulationManager.getParticles());
+        // upload container to GPU
         containerRender.upload(simulationManager.getContainer());
 
         // frame the container from an oblique angle
@@ -159,7 +140,9 @@ int main() {
 
             // update particles and container
             simulationManager.updateSimulation(frameDt);
-            particleRender.upload(simulationManager.getParticles());
+            const auto* debugValues = simulationManager.getDebugValues(settings.debugMode);
+            const bool sampleAvailable = debugValues != nullptr;
+            particleRender.upload(simulationManager.getParticles(), debugValues);
             containerRender.upload(simulationManager.getContainer());
 
             const glm::mat4 viewProjection = camera.projectionMatrix(aspectRatio) * camera.viewMatrix();
@@ -170,6 +153,10 @@ int main() {
             containerRender.draw();
 
             particleShader.use();
+            particleShader.setFloat("minDebugValue", display.minValue);
+            particleShader.setFloat("maxDebugValue", display.maxValue);
+            particleShader.setBool("hasDebugValues", sampleAvailable);
+            particleShader.setBool("divergingColor", display.diverging);
             particleShader.setMat4("viewProjection", viewProjection);
             particleRender.draw();
 
