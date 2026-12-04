@@ -7,7 +7,7 @@ DebugDisplay debugDisplay(DebugMode mode, const Fluids& fluid) {
         case DebugMode::InitialHeight:
             return {"Initial height", 0.0f, fluid.getInitialShapeHeight()};
         case DebugMode::LocalDensity:
-            return {"Density", 0.8f * fluid.getDensity(), 1.2f * fluid.getDensity(), true};
+            return {"Density", 0.3f * fluid.getDensity(), 1.3f * fluid.getDensity(), true};
         case DebugMode::Velocity:
             return {"Speed", 0.0f, 5.0f};
         case DebugMode::Correction:
