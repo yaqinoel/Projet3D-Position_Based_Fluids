@@ -10,7 +10,7 @@ case ${1:-} in
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
     ;;
   *)
-    echo "Error: Unknown arg '$1'" >&2
-    exit 1esac
+    echo "Error: Unknown arg '$1', (debug|release)" >&2
+    exit 1
     ;;
 esac
