@@ -30,7 +30,7 @@ void ColliderRender::draw(const ColliderSet& colliders) {
     }
 
     lineVertices.clear();
-    const auto line = [&](const ColliderPose& pose, glm::vec3 a, glm::vec3 b) {
+    const auto line = [&](const Transform& pose, glm::vec3 a, glm::vec3 b) {
         a = pose.toWorldPoint(a);
         b = pose.toWorldPoint(b);
         lineVertices.insert(lineVertices.end(), {a.x, a.y, a.z, b.x, b.y, b.z});
@@ -39,10 +39,10 @@ void ColliderRender::draw(const ColliderSet& colliders) {
     for (const auto& plane : colliders.planes) {
         const float x = plane.halfSize.x;
         const float z = plane.halfSize.y;
-        line(plane.pose, {-x, 0, -z}, {x, 0, -z});
-        line(plane.pose, {x, 0, -z}, {x, 0, z});
-        line(plane.pose, {x, 0, z}, {-x, 0, z});
-        line(plane.pose, {-x, 0, z}, {-x, 0, -z});
+        line(plane.transform, {-x, 0, -z}, {x, 0, -z});
+        line(plane.transform, {x, 0, -z}, {x, 0, z});
+        line(plane.transform, {x, 0, z}, {-x, 0, z});
+        line(plane.transform, {-x, 0, z}, {-x, 0, -z});
     }
     for (const auto& sphere : colliders.sphereContainers) {
         // draw one great circle in each of the three coordinate planes
@@ -55,15 +55,15 @@ void ColliderRender::draw(const ColliderSet& colliders) {
                 p[(axis + 2) % 3] = sphere.radius * std::sin(angle);
                 return p;
             };
-            for (int i = 0; i < segments; ++i) line(sphere.pose, point(i), point(i + 1));
+            for (int i = 0; i < segments; ++i) line(sphere.transform, point(i), point(i + 1));
         }
     }
     for (const auto& collider : colliders.meshColliders) {
         const auto& mesh = collider.getVolume().getMesh();
         for (const auto& face : mesh.triangles) {
-            line(collider.pose, mesh.vertices[face.x], mesh.vertices[face.y]);
-            line(collider.pose, mesh.vertices[face.y], mesh.vertices[face.z]);
-            line(collider.pose, mesh.vertices[face.z], mesh.vertices[face.x]);
+            line(collider.transform, mesh.vertices[face.x], mesh.vertices[face.y]);
+            line(collider.transform, mesh.vertices[face.y], mesh.vertices[face.z]);
+            line(collider.transform, mesh.vertices[face.z], mesh.vertices[face.x]);
         }
     }
 

@@ -40,7 +40,7 @@ void BoxContainerRender::upload(const BoxContainer& container) {
     BoxVertices vertices{};
     std::size_t component = 0;
     for (const std::size_t cornerIndex : edgeCorners) {
-        const glm::vec3 corner = container.pose.toWorldPoint(corners[cornerIndex]);
+        const glm::vec3 corner = container.transform.toWorldPoint(corners[cornerIndex]);
         vertices[component++] = corner.x;
         vertices[component++] = corner.y;
         vertices[component++] = corner.z;

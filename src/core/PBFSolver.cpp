@@ -151,7 +151,7 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
                 float vorticityDiff = glm::length(vorticity[j]) - glm::length(vorticity[i]);
                 glm::vec3 gradient = (p.mass * restDensityInv) * spikeyKernelGradient(offset, params.kernelRadius);
                 float coeff = particles[j].mass / density[j];
-                vorticityGradient += coeff * vorticityDiff * gradient;
+                vorticityGradient += 2.0f * coeff * vorticityDiff * gradient;
             }
 
             if (glm::dot(vorticityGradient, vorticityGradient) > 1e-9) {

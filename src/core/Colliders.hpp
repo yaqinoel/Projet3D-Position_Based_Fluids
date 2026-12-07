@@ -7,7 +7,7 @@
 
 #include "GeometryVolume.hpp"
 
-struct ColliderPose {
+struct Transform {
     glm::vec3 position{0.0f};
     glm::vec3 scale{1.0f};
     glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
@@ -29,25 +29,25 @@ struct ColliderPose {
 };
 
 struct BoxContainer {
-    ColliderPose pose;
+    Transform transform;
     glm::vec3 halfSize;
 };
 
 struct PlaneCollider {
-    ColliderPose pose;
+    Transform transform;
     glm::vec2 halfSize{1.0f, 1.0f};
 };
 
 struct SphereContainer {
-    ColliderPose pose;
+    Transform transform;
     float radius = 1.0f;
 };
 
 class MeshCollider {
 public:
-    MeshCollider(ColliderPose pose, MeshVolume volume);
+    MeshCollider(Transform pose, MeshVolume volume);
 
-    ColliderPose pose;
+    Transform transform;
     const MeshVolume& getVolume() const;
 
 private:
