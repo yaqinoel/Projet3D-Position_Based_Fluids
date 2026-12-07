@@ -35,7 +35,7 @@ struct SimulationParams {
     float containerWidthCycleDuration = 0.0f; // seconds per cycle, zero keeps the width fixed
     float kernelRadius = 0.3f;
     float epsilon_cfm = 50;
-    float damping = 0.999f;
+    float damping = 0.995f;
     float s_corr_k = 0.002f;
     float coeff_delta_q = 0.2f;
     float xsph_c = 1e-5;

@@ -9,16 +9,22 @@
 
 struct ColliderPose {
     glm::vec3 position{0.0f};
+    glm::vec3 scale{1.0f};
     glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
 
     // transform a local collider point into world space
     glm::vec3 toWorldPoint(const glm::vec3& local) const {
-        return position + rotation * local;
+        return position + rotation * (scale * local);
     }
 
     // undo translation and the unit quaternion rotation
     glm::vec3 toLocalPoint(const glm::vec3& world) const {
-        return glm::conjugate(rotation) * (world - position);
+        return (glm::conjugate(rotation) * (world - position)) / scale;
+    }
+
+    // transform a local surface normal into a unit world normal
+    glm::vec3 toWorldNormal(const glm::vec3& localNormal) const {
+        return glm::normalize(rotation * (localNormal / scale));
     }
 };
 

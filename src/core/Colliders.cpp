@@ -19,7 +19,7 @@ bool hitPlane(const PlaneCollider& plane, const glm::vec3& from, const glm::vec3
         return false;
     }
     fraction = t;
-    normal = plane.pose.rotation * glm::vec3(0.0f, 1.0f, 0.0f);
+    normal = plane.pose.toWorldNormal(glm::vec3(0.0f, 1.0f, 0.0f));
     return true;
 }
 
@@ -67,7 +67,7 @@ glm::vec3 ColliderSet::projectPosition(const glm::vec3& from, glm::vec3 predicte
         float contactOffset = 0.0f;
         for (const auto& plane : planes) {
             if (hitPlane(plane, start, predicted, fraction, normal)) {
-                contactOffset = 1e-5f * glm::length(plane.halfSize);
+                const float localOffset = 1e-5f * glm::length(plane.halfSize);
             }
         }
         for (const auto& mesh : meshColliders) {
@@ -79,9 +79,10 @@ glm::vec3 ColliderSet::projectPosition(const glm::vec3& from, glm::vec3 predicte
             if (volume.firstIntersection(localFrom, localTo, meshFraction, localNormal) &&
                 !volume.contains(localFrom, false)) {
                 fraction = meshFraction;
-                normal = mesh.pose.rotation * localNormal;
+                normal = mesh.pose.toWorldNormal(localNormal);
                 const auto& bounds = volume.getBounds();
-                contactOffset = 1e-5f * glm::length(bounds.max - bounds.min);
+                const float localOffset = 1e-5f * glm::length(bounds.max - bounds.min);
+                contactOffset = localOffset / glm::length(localNormal / mesh.pose.scale);
             }
         }
 

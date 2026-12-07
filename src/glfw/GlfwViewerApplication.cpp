@@ -91,7 +91,7 @@ int main() {
 
         // initialize simulation scene
         SimulationScene scene;
-        scene.addSphereFluid(SphereVolume{{-0.15f, 3.3f, -0.1f}, 1.2f});
+        scene.addSphereFluid(SphereVolume{{-0.15f, 10.0f, -0.1f}, 1.2f});
         // place the initial pool between the inner bottom and y = -1
         scene.addBoxFluid(BoxVolume{{0.0f, -2.0f, 0.0f}, {2.0f, 2.0f, 2.0f}});
 
@@ -101,11 +101,16 @@ int main() {
         const Aabb tankBounds = tankVolume.getBounds();
         scene.getColliders().meshColliders.emplace_back(tankPose, std::move(tankVolume));
 
-        // ColliderPose obstaclePose;
-        // obstaclePose.position = {0.0f, -1.5f, 0.0f};
-        // obstaclePose.rotation = glm::angleAxis(glm::radians(25.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-        // scene.getColliders().meshColliders.emplace_back(obstaclePose, loadMeshVolume(shaderDir.parent_path() / "models" / "cube_obstacle.obj"));
+        ColliderPose obstaclePose;
+        obstaclePose.position = {0.0f, 5.5f, 0.0f};
+        obstaclePose.scale = glm::vec3{2.5f, 1.0f, 2.5f};
+        obstaclePose.rotation = glm::angleAxis(glm::radians(25.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+        scene.getColliders().meshColliders.emplace_back(obstaclePose, loadMeshVolume(shaderDir.parent_path() / "models" / "cube_obstacle.obj"));
 
+        ColliderPose planePost;
+        planePost.position = {0.0f, -4.0f, 0.0f};
+        PlaneCollider plane = {planePost, glm::vec3{10.0f, 10.0f,0.5f}};
+        scene.getColliders().planes.emplace_back(plane);
         Shader containerShader{shaderDir / "container.vert", shaderDir / "container.frag"};
         ColliderRender colliderRender;
 
