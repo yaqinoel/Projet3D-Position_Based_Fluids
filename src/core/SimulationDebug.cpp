@@ -1,13 +1,12 @@
 #include "SimulationDebug.hpp"
 
-#include "Fluids.hpp"
-
-DebugDisplay debugDisplay(DebugMode mode, const Fluids& fluid) {
+// choose the label and color range for the selected debug mode
+DebugDisplay debugDisplay(DebugMode mode, float restDensity, float initialFluidHeight) {
     switch (mode) {
         case DebugMode::InitialHeight:
-            return {"Initial height", 0.0f, fluid.getInitialShapeHeight()};
+            return {"Initial height", 0.0f, initialFluidHeight};
         case DebugMode::LocalDensity:
-            return {"Density", 0.3f * fluid.getDensity(), 1.3f * fluid.getDensity(), true};
+            return {"Density", 0.3f * restDensity, 1.3f * restDensity, true};
         case DebugMode::Velocity:
             return {"Speed", 0.0f, 5.0f};
         case DebugMode::Correction:

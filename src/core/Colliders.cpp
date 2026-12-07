@@ -1,0 +1,124 @@
+#include "Colliders.hpp"
+
+#include <glm/common.hpp>
+#include <glm/geometric.hpp>
+#include <glm/vector_relational.hpp>
+#include <utility>
+
+
+// find a front-side crossing within the rectangular plane
+bool hitPlane(const PlaneCollider& plane, const glm::vec3& from, const glm::vec3& to,
+              float& fraction, glm::vec3& normal) {
+    const auto start = plane.pose.toLocalPoint(from);
+    const auto end = plane.pose.toLocalPoint(to);
+    if (start.y < 0.0f || end.y >= 0.0f) return false;
+
+    const float t = start.y / (start.y - end.y);
+    const auto hit = glm::mix(start, end, t);
+    if (t > fraction || glm::abs(hit.x) > plane.halfSize.x || glm::abs(hit.z) > plane.halfSize.y) {
+        return false;
+    }
+    fraction = t;
+    normal = plane.pose.rotation * glm::vec3(0.0f, 1.0f, 0.0f);
+    return true;
+}
+
+// create a solid obstacle from a closed triangle mesh
+MeshCollider::MeshCollider(ColliderPose pose, MeshVolume volume)
+    : pose(pose), volume(std::move(volume)) {
+    this->volume.validateClosedSurface();
+}
+
+// return the local mesh volume used for collision and drawing
+const MeshVolume& MeshCollider::getVolume() const {
+    return volume;
+}
+
+// test whether a candidate particle can start at this point
+bool ColliderSet::allowsPosition(const glm::vec3& point) const {
+    for (const auto& box : boxContainers) {
+        if (glm::any(glm::greaterThan(glm::abs(box.pose.toLocalPoint(point)), box.halfSize))) {
+            return false;
+        }
+    }
+
+    for (const auto& sphere : sphereContainers) {
+        const auto local = sphere.pose.toLocalPoint(point);
+        if (glm::dot(local, local) > sphere.radius * sphere.radius) return false;
+    }
+
+    for (const auto& mesh : meshColliders) {
+        if (mesh.getVolume().contains(mesh.pose.toLocalPoint(point))) return false;
+    }
+
+    return true;
+}
+
+// resolve contacts along the motion segment and at its endpoint
+glm::vec3 ColliderSet::projectPosition(const glm::vec3& from, glm::vec3 predicted) const {
+    glm::vec3 start = from;
+    constexpr int maxContacts = 4;
+    for (int contact = 0; contact < maxContacts; ++contact) {
+        const glm::vec3 motion = predicted - start;
+        if (motion == glm::vec3(0.0f)) break;
+        // track the earliest hit across the swept collider tests
+        float fraction = 1.0f;
+        glm::vec3 normal(0.0f);
+        float contactOffset = 0.0f;
+        for (const auto& plane : planes) {
+            if (hitPlane(plane, start, predicted, fraction, normal)) {
+                contactOffset = 1e-5f * glm::length(plane.halfSize);
+            }
+        }
+        for (const auto& mesh : meshColliders) {
+            const auto localFrom = mesh.pose.toLocalPoint(start);
+            const auto localTo = mesh.pose.toLocalPoint(predicted);
+            const auto& volume = mesh.getVolume();
+            glm::vec3 localNormal;
+            float meshFraction = fraction;
+            if (volume.firstIntersection(localFrom, localTo, meshFraction, localNormal) &&
+                !volume.contains(localFrom, false)) {
+                fraction = meshFraction;
+                normal = mesh.pose.rotation * localNormal;
+                const auto& bounds = volume.getBounds();
+                contactOffset = 1e-5f * glm::length(bounds.max - bounds.min);
+            }
+        }
+
+        if (normal == glm::vec3(0.0f)) break;
+
+        const auto remaining = (1.0f - fraction) * motion;
+        start += fraction * motion + contactOffset * normal;
+        // sweep the remaining tangential displacement against the next wall
+        predicted = start + remaining - glm::dot(remaining, normal) * normal;
+        if (contact + 1 == maxContacts) {
+            // stop at the last contact when the remaining motion is unchecked
+            predicted = start;
+        }
+    }
+
+    // a small number of passes also resolves contacts at corners and overlaps.
+    for (int pass = 0; pass < 3; ++pass) {
+        const glm::vec3 previous = predicted;
+        for (const auto& box : boxContainers) {
+            const auto local = box.pose.toLocalPoint(predicted);
+            const auto corrected = glm::clamp(local, -box.halfSize, box.halfSize);
+            if (local != corrected) predicted = box.pose.toWorldPoint(corrected);
+        }
+        for (const auto& sphere : sphereContainers) {
+            const auto local = sphere.pose.toLocalPoint(predicted);
+            const float distanceSquared = glm::dot(local, local);
+            if (distanceSquared > sphere.radius * sphere.radius) {
+                predicted = sphere.pose.toWorldPoint(local * (sphere.radius / glm::sqrt(distanceSquared)));
+            }
+        }
+        for (const auto& mesh : meshColliders) {
+            const auto local = mesh.pose.toLocalPoint(predicted);
+            if (mesh.getVolume().contains(local)) {
+                predicted = mesh.pose.toWorldPoint(mesh.getVolume().projectOutside(local));
+            }
+        }
+        if (predicted == previous) break;
+    }
+    return predicted;
+}

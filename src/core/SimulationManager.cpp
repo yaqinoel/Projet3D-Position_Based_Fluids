@@ -5,28 +5,44 @@
 
 #include <glm/gtc/constants.hpp>
 
-// initial simulation manager by scene
-SimulationManager::SimulationManager(SimulationScene scene, SimulationParams settings)
-    : params(settings),
-    simulationScene(std::move(scene)),
-    initialParticles(simulationScene.fluids.createParticles(params)),
-    solver(simulationScene.fluids.getDensity(),initialParticles, simulationScene.container, params) {
+// sample the initial state and build a solver for this scene
+RunningScene::RunningScene(
+    SimulationScene definition, const SimulationParams& params)
+    : scene(std::move(definition)),
+      initialParticles(scene.createInitialParticles(params)),
+      activeColliders(scene.getColliders()),
+      solver(scene.getRestDensity(), initialParticles, params) {
+    scene.initialFluidBounds(fluidBounds);
 }
 
+// initialize the manager with its first scene and settings
+SimulationManager::SimulationManager(SimulationScene scene, SimulationParams settings)
+    : params(settings), running(std::move(scene), params) {}
 
-// reset all particles in solver to initial state
-void SimulationManager::reset() {
-    solver.setParticles(initialParticles);
-    for (auto& entry : debugFields) {
-        entry.second.valid = false;
-    }
-    solver.setContainer(simulationScene.container);
+// replace the running scene and pause at its initial state
+void SimulationManager::applyScene(SimulationScene scene) {
+    // initialize the replacement before changing the active scene
+    RunningScene next(std::move(scene), params);
+    running = std::move(next);
+    debugFields.clear();
     containerWidthCycleTime = 0.0;
     isPaused = true;
     stepRequested = false;
 }
 
-// execute simulation
+// restore the initial particles, colliders, and simulation clock
+void SimulationManager::reset() {
+    running.solver.setParticles(running.initialParticles);
+    for (auto& entry : debugFields) {
+        entry.second.valid = false;
+    }
+    running.activeColliders = running.scene.getColliders();
+    containerWidthCycleTime = 0.0;
+    isPaused = true;
+    stepRequested = false;
+}
+
+// advance the simulation when running or when a single step is requested
 void SimulationManager::updateSimulation(float /*frameDt*/) {
     if (isPaused && !stepRequested) {
         return;
@@ -36,17 +52,17 @@ void SimulationManager::updateSimulation(float /*frameDt*/) {
 
     // change container shape by the time
     const double duration = params.containerWidthCycleDuration;
-    if (duration > 0.0) {
+    if (duration > 0.0 && !running.activeColliders.boxContainers.empty()) {
         containerWidthCycleTime = std::fmod(containerWidthCycleTime + dt, duration);
         const double phase = glm::two_pi<double>() * containerWidthCycleTime / duration;
         const float widthScale = static_cast<float>(1.0 + 0.5 * (1.0 - std::cos(phase)));
 
-        BoxContainer container = simulationScene.container;
-        container.halfSize.x *= widthScale;
-        solver.setContainer(container);
+        // animate the first closed box relative to its original width
+        const auto& initialBox = running.scene.getColliders().boxContainers.front();
+        running.activeColliders.boxContainers.front().halfSize.x = initialBox.halfSize.x * widthScale;
     }
 
-    solver.step(dt);
+    running.solver.step(dt, running.activeColliders);
     for (auto& [mode, field] : debugFields) {
         if (mode != DebugMode::InitialHeight) {
             field.valid = false;
@@ -55,13 +71,14 @@ void SimulationManager::updateSimulation(float /*frameDt*/) {
     stepRequested = false;
 }
 
-// return all particles, but just can be read
+// return the current particles for rendering
 const std::vector<Particle>& SimulationManager::getParticles() const {
-    return solver.getParticles();
+    return running.solver.getParticles();
 }
 
-const BoxContainer& SimulationManager::getContainer() const {
-    return solver.getContainer();
+// return the current collider poses used by the solver
+const ColliderSet& SimulationManager::getColliders() const {
+    return running.activeColliders;
 }
 
 // toggle pause state
@@ -76,6 +93,7 @@ void SimulationManager::oneStepRequest() {
     stepRequested = true;
 }
 
+// read and cache the requested debug field for the current state
 const std::vector<float>* SimulationManager::getDebugValues(DebugMode mode) {
     auto& field = debugFields[mode];
     if (field.valid) {
@@ -83,14 +101,14 @@ const std::vector<float>* SimulationManager::getDebugValues(DebugMode mode) {
     }
 
     if (mode == DebugMode::InitialHeight) {
-        const float bottomY = simulationScene.fluids.getInitialShapeBottomY();
-        field.values.resize(initialParticles.size());
-        for (std::size_t i = 0; i < initialParticles.size(); ++i) {
-            field.values[i] = initialParticles[i].position.y - bottomY;
+        const float bottomY = running.fluidBounds.min.y;
+        field.values.resize(running.initialParticles.size());
+        for (std::size_t i = 0; i < running.initialParticles.size(); ++i) {
+            field.values[i] = running.initialParticles[i].position.y - bottomY;
         }
         field.valid = true;
     } else {
-        field.valid = solver.readDebugValues(mode, field.values);
+        field.valid = running.solver.readDebugValues(mode, field.values);
     }
     return field.valid ? &field.values : nullptr;
 }

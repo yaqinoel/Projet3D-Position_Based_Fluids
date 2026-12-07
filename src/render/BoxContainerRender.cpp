@@ -1,5 +1,5 @@
 #include "BoxContainerRender.hpp"
-#include "BoxContainer.hpp"
+#include "Colliders.hpp"
 
 #include <array>
 #include <cstddef>
@@ -25,9 +25,10 @@ BoxContainerRender::BoxContainerRender() {
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
+// upload the box edges at the current collider pose
 void BoxContainerRender::upload(const BoxContainer& container) {
-    const glm::vec3 min = container.center - container.halfSize;
-    const glm::vec3 max = container.center + container.halfSize;
+    const glm::vec3 min = -container.halfSize;
+    const glm::vec3 max = container.halfSize;
     const std::array<glm::vec3, 8> corners{{
         {min.x, min.y, min.z}, {max.x, min.y, min.z},
         {max.x, min.y, max.z}, {min.x, min.y, max.z},
@@ -39,7 +40,7 @@ void BoxContainerRender::upload(const BoxContainer& container) {
     BoxVertices vertices{};
     std::size_t component = 0;
     for (const std::size_t cornerIndex : edgeCorners) {
-        const glm::vec3& corner = corners[cornerIndex];
+        const glm::vec3 corner = container.pose.toWorldPoint(corners[cornerIndex]);
         vertices[component++] = corner.x;
         vertices[component++] = corner.y;
         vertices[component++] = corner.z;

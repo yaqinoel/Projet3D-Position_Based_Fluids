@@ -12,12 +12,24 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(glm)
 
+#Tiny obj loader
+FetchContent_Declare(
+    tinyobjloader
+    GIT_REPOSITORY https://github.com/tinyobjloader/tinyobjloader.git
+    GIT_TAG v2.0.0rc13
+)
+FetchContent_MakeAvailable(tinyobjloader)
+
 # PBF static core library
 add_library(pbf_core STATIC
+    src/core/Colliders.cpp
     src/core/Fluids.cpp
+    src/core/GeometryVolume.cpp
     src/core/NeighborSearchEngine.cpp
     src/core/PBFSolver.cpp
     src/core/SimulationManager.cpp
+    src/core/SimulationScene.cpp
+    src/core/TriangleMesh.cpp
     src/core/SimulationDebug.cpp
     src/core/kernelFunctions.cpp
 )
@@ -25,7 +37,7 @@ target_include_directories(pbf_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/src/core"
 )
 target_compile_features(pbf_core PUBLIC cxx_std_17)
-target_link_libraries(pbf_core PUBLIC glm::glm)
+target_link_libraries(pbf_core PUBLIC glm::glm PRIVATE tinyobjloader)
 
 
 # ancien projet, pas toucher
@@ -59,6 +71,7 @@ if(PBF_BUILD_GLFW)
         src/glfw/SimulationInput.cpp
 
         src/render/BoxContainerRender.cpp
+        src/render/ColliderRender.cpp
         src/render/Camera.cpp
         src/render/Shader.cpp
         src/render/ParticleRender.cpp

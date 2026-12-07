@@ -1,7 +1,5 @@
 #pragma once
 
-class Fluids;
-
 enum class DebugMode {
     InitialHeight,
     Velocity,
@@ -19,4 +17,4 @@ struct DebugDisplay {
     bool diverging = false;
 };
 
-DebugDisplay debugDisplay(DebugMode mode, const Fluids& fluid);
+DebugDisplay debugDisplay(DebugMode mode, float restDensity, float initialFluidHeight);

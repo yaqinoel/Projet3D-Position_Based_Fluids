@@ -1,0 +1,59 @@
+#pragma once
+
+#include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
+#include <vector>
+#include <glm/gtc/quaternion.hpp>
+
+#include "GeometryVolume.hpp"
+
+struct ColliderPose {
+    glm::vec3 position{0.0f};
+    glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
+
+    // transform a local collider point into world space
+    glm::vec3 toWorldPoint(const glm::vec3& local) const {
+        return position + rotation * local;
+    }
+
+    // undo translation and the unit quaternion rotation
+    glm::vec3 toLocalPoint(const glm::vec3& world) const {
+        return glm::conjugate(rotation) * (world - position);
+    }
+};
+
+struct BoxContainer {
+    ColliderPose pose;
+    glm::vec3 halfSize;
+};
+
+struct PlaneCollider {
+    ColliderPose pose;
+    glm::vec2 halfSize{1.0f, 1.0f};
+};
+
+struct SphereContainer {
+    ColliderPose pose;
+    float radius = 1.0f;
+};
+
+class MeshCollider {
+public:
+    MeshCollider(ColliderPose pose, MeshVolume volume);
+
+    ColliderPose pose;
+    const MeshVolume& getVolume() const;
+
+private:
+    MeshVolume volume;
+};
+
+struct ColliderSet {
+    std::vector<PlaneCollider> planes;
+    std::vector<BoxContainer> boxContainers;
+    std::vector<SphereContainer> sphereContainers;
+    std::vector<MeshCollider> meshColliders;
+
+    bool allowsPosition(const glm::vec3& point) const;
+    glm::vec3 projectPosition(const glm::vec3& from, glm::vec3 predicted) const;
+};

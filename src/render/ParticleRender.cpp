@@ -32,7 +32,7 @@ ParticleRender::~ParticleRender() {
 }
 
 
-// upload particles data to GPU
+// pack particle positions and optional debug values for drawing
 void ParticleRender::upload(const std::vector<Particle>& particles,
                             const std::vector<float>* debugValues) {
     if (debugValues && debugValues->size() != particles.size()) {

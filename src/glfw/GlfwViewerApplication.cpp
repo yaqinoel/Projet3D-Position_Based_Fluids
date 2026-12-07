@@ -2,14 +2,15 @@
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <glm/geometric.hpp>
-#include <glm/gtc/random.hpp>
 
 #include "PBFSolver.hpp"
-#include "render/BoxContainerRender.hpp"
+#include "render/ColliderRender.hpp"
 #include "render/Camera.hpp"
 #include "render/Shader.hpp"
 #include "render/ParticleRender.hpp"
@@ -61,6 +62,7 @@ bool initializeOpenGL(GLFWwindow* window) {
 }
 
 
+// initialize the scene and run the GLFW simulation viewer
 int main() {
     GLFWwindow* window = createWindow();
 
@@ -88,27 +90,36 @@ int main() {
         // settings.particleCount = 20000;
 
         // initialize simulation scene
-        SimulationScene scene{
-            Fluids{1000.0f, InitialFluidCube{{0.2f, 1.5f, -0.1f },{1.35f, 1.25f, 1.35f}}},
-            BoxContainer{{0.0f, 0.0f, 0.0f},{2.0f, 3.0f, 2.0f}}
-        };
+        SimulationScene scene;
+        scene.addSphereFluid(SphereVolume{{-0.15f, 3.3f, -0.1f}, 1.2f});
+        // place the initial pool between the inner bottom and y = -1
+        scene.addBoxFluid(BoxVolume{{0.0f, -2.0f, 0.0f}, {2.0f, 2.0f, 2.0f}});
+
+        // load the tank as a solid mesh with an open cavity
+        const ColliderPose tankPose;
+        auto tankVolume = loadMeshVolume(shaderDir.parent_path() / "models" / "open_tank.obj");
+        const Aabb tankBounds = tankVolume.getBounds();
+        scene.getColliders().meshColliders.emplace_back(tankPose, std::move(tankVolume));
+
+        // ColliderPose obstaclePose;
+        // obstaclePose.position = {0.0f, -1.5f, 0.0f};
+        // obstaclePose.rotation = glm::angleAxis(glm::radians(25.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+        // scene.getColliders().meshColliders.emplace_back(obstaclePose, loadMeshVolume(shaderDir.parent_path() / "models" / "cube_obstacle.obj"));
 
         Shader containerShader{shaderDir / "container.vert", shaderDir / "container.frag"};
-        BoxContainerRender containerRender;
+        ColliderRender colliderRender;
 
-        // initialize simulation manager
-        SimulationManager simulationManager(scene, settings);
+        Aabb fluidBounds;
+        scene.initialFluidBounds(fluidBounds);
+        const auto display = debugDisplay(settings.debugMode, scene.getRestDensity(), fluidBounds.max.y - fluidBounds.min.y);
+        SimulationManager simulationManager(std::move(scene), settings);
         bindSimulationInput(window, simulationManager);
-        const auto display = debugDisplay(settings.debugMode, scene.fluids);
         const std::string title = std::string("PBF Viewer | ") + display.label;
         glfwSetWindowTitle(window, title.c_str());
 
-        // upload container to GPU
-        containerRender.upload(simulationManager.getContainer());
-
-        // frame the container from an oblique angle
-        Camera camera{scene.container.center, -125.0f, -20.0f};
-        const float containerRadius = glm::length(scene.container.halfSize);
+        // frame the box from an oblique angle.
+        Camera camera{tankPose.toWorldPoint((tankBounds.min + tankBounds.max) * 0.5f), -125.0f, -20.0f};
+        const float containerRadius = glm::length(tankBounds.max - tankBounds.min) * 0.5f;
         camera.move({0.0f, 0.0f, -3.0f * containerRadius});
         MouseState mouse;
         CameraInputSettings cameraInput;
@@ -143,14 +154,13 @@ int main() {
             const auto* debugValues = simulationManager.getDebugValues(settings.debugMode);
             const bool sampleAvailable = debugValues != nullptr;
             particleRender.upload(simulationManager.getParticles(), debugValues);
-            containerRender.upload(simulationManager.getContainer());
 
             const glm::mat4 viewProjection = camera.projectionMatrix(aspectRatio) * camera.viewMatrix();
 
             // draw the container and particles using the same camera
             containerShader.use();
             containerShader.setMat4("viewProjection", viewProjection);
-            containerRender.draw();
+            colliderRender.draw(simulationManager.getColliders());
 
             particleShader.use();
             particleShader.setFloat("minDebugValue", display.minValue);

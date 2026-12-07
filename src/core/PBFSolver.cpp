@@ -1,5 +1,6 @@
 #include <cmath>
 #include <iostream>
+#include <stdexcept>
 
 #include "PBFSolver.hpp"
 #include "kernelFunctions.hpp"
@@ -9,28 +10,27 @@
 
 
 // initialize solver with particles
-PBFSolver::PBFSolver(const float density, const std::vector<Particle>& initialParticles, BoxContainer box, SimulationParams params)
+PBFSolver::PBFSolver(const float density, const std::vector<Particle>& initialParticles, SimulationParams params)
     : restDensity(density),
     numParticles(initialParticles.size()),
     particles(initialParticles),
-    container(box),
-    params(params),
-    searchEngine(params.kernelRadius, particles.size()),
     predictPositions(numParticles, glm::vec3(0.0f)),
     deltaPositions(numParticles, glm::vec3(0.0f)),
-    density(numParticles, 0.0f),
-    lamda(numParticles, 0.0f),
     vorticity(numParticles, glm::vec3(0.0f)),
     xsphVelocityCorrection(numParticles, glm::vec3(0.0f)),
-    constraintDensity(numParticles, 0.0f)
+    lamda(numParticles, 0.0f),
+    density(numParticles, 0.0f),
+    constraintDensity(numParticles, 0.0f),
+    params(params),
+    searchEngine(params.kernelRadius, numParticles)
 {
     std::cout<< "Initialized solver with " << particles.size() << " particles" << std::endl;
 }
 
 
 // execute simulation one step
-void PBFSolver::step(float dt) {
-    if (dt <= 0.0f) {
+void PBFSolver::step(float dt, const ColliderSet& colliders) {
+    if (!std::isfinite(dt) || dt <= 0.0f) {
         throw std::runtime_error("PBFSolver::step: dt is not positive");
     }
 
@@ -42,9 +42,6 @@ void PBFSolver::step(float dt) {
     vorticity.assign(particles.size(), glm::vec3(0.0f));
     xsphVelocityCorrection.assign(particles.size(), glm::vec3(0.0f));
 
-    const glm::vec3 boxMin = container.center - container.halfSize;
-    const glm::vec3 boxMax = container.center + container.halfSize;
-
     std::size_t iteration = 0;
 
     // for all particles predict new positions
@@ -52,15 +49,8 @@ void PBFSolver::step(float dt) {
         // apply forces v_i <= v_i + dt * f(x_i)
         auto& p = particles[i];
         p.velocity = p.velocity + dt * params.gravity;
-        // predict position
-        predictPositions[i] = p.position + dt * p.velocity;
-    }
-
-    if (containerShrank) {
-        for (glm::vec3& position : predictPositions) {
-            position = glm::clamp(position, boxMin, boxMax);
-        }
-        containerShrank = false;
+        // resolve contacts before using the predicted positions to build neighbors
+        predictPositions[i] = colliders.projectPosition(p.position, p.position + dt * p.velocity);
     }
 
     deltaPositions.resize(particles.size());
@@ -122,9 +112,9 @@ void PBFSolver::step(float dt) {
             deltaPositions[i] = restDensityInv * correction;
         }
 
-        // apply the position and with corrections together.
+        // apply the Jacobi correction, then resolve particle-solid contacts.
         for (std::size_t i = 0; i < particles.size(); ++i) {
-            predictPositions[i] = glm::clamp(predictPositions[i] + deltaPositions[i], boxMin, boxMax);
+            predictPositions[i] = colliders.projectPosition(predictPositions[i], predictPositions[i] + deltaPositions[i]);
         }
         ++iteration;
     }
@@ -136,7 +126,7 @@ void PBFSolver::step(float dt) {
     }
 
     // vorticity confinement
-    if (params.useVortivityConfinement) {
+    if (params.useVortivityConfinement && params.numInteration > 0) {
         // update vorticity
         for (int i = 0; i < particles.size(); i++) {
             auto& p = particles[i];
@@ -197,33 +187,23 @@ void PBFSolver::step(float dt) {
 }
 
 
-// set new particles for solver
+// restore a snapshot with the original particle count
 void PBFSolver::setParticles(const std::vector<Particle>& newParticles) {
     std::cout<< "Reset solver with " << particles.size() << " particles" << std::endl;
+    if (newParticles.size() != numParticles) {
+        throw std::invalid_argument("Reset requires the solver's original particle count");
+    }
     particles = newParticles;
     hasStepData = false;
 }
 
 
-void PBFSolver::setContainer(const BoxContainer& updatedContainer) {
-    const glm::vec3 oldMin = container.center - container.halfSize;
-    const glm::vec3 oldMax = container.center + container.halfSize;
-    const glm::vec3 newMin = updatedContainer.center - updatedContainer.halfSize;
-    const glm::vec3 newMax = updatedContainer.center + updatedContainer.halfSize;
-    containerShrank = containerShrank ||
-        glm::any(glm::greaterThan(newMin, oldMin)) ||
-        glm::any(glm::lessThan(newMax, oldMax));
-    container = updatedContainer;
-}
-
-const BoxContainer& PBFSolver::getContainer() const {
-    return container;
-}
-
+// return the latest particle positions and velocities
 const std::vector<Particle>& PBFSolver::getParticles() const {
     return particles;
 }
 
+// write the requested per-particle values when they are available
 bool PBFSolver::readDebugValues(DebugMode mode, std::vector<float>& values) const {
     if (mode == DebugMode::Velocity) {
         values.resize(particles.size());
@@ -250,12 +230,12 @@ bool PBFSolver::readDebugValues(DebugMode mode, std::vector<float>& values) cons
             values = density;
             return true;
         case DebugMode::Vorticity:
-            if (!params.useVortivityConfinement) return false;
+            if (!params.useVortivityConfinement || params.numInteration == 0) return false;
             writeMagnitudes(vorticity, 1.0f);
             return true;
         case DebugMode::Correction:
             if (params.numInteration == 0) return false;
-            // Relative magnitude of the final Jacobi correction, before wall clamping.
+            // measure the final Jacobi correction before resolving collisions
             writeMagnitudes(deltaPositions, 1.0f / params.kernelRadius);
             return true;
         case DebugMode::Lambda:
