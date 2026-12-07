@@ -23,7 +23,6 @@ FetchContent_MakeAvailable(tinyobjloader)
 # PBF static core library
 add_library(pbf_core STATIC
     src/core/Colliders.cpp
-    src/core/Fluids.cpp
     src/core/GeometryVolume.cpp
     src/core/NeighborSearchEngine.cpp
     src/core/PBFSolver.cpp
