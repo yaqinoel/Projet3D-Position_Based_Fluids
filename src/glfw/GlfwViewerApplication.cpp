@@ -1,22 +1,26 @@
 #include <glad/gl.h>
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
+#include <imgui/backends/imgui_impl_glfw.h>
+#include <imgui/backends/imgui_impl_opengl3.h>
+#include <imgui/imgui.h>
 
 #include <cstdlib>
-#include <iostream>
-#include <string>
 #include <glm/geometric.hpp>
 #include <glm/gtc/random.hpp>
+#include <iostream>
+#include <string>
 
+#include "CameraInput.hpp"
 #include "PBFSolver.hpp"
+#include "SimulationInput.hpp"
+#include "SimulationManager.hpp"
+#include "SimulationParams.hpp"
 #include "render/BoxContainerRender.hpp"
 #include "render/Camera.hpp"
-#include "render/Shader.hpp"
 #include "render/ParticleRender.hpp"
-#include "CameraInput.hpp"
-#include "SimulationManager.hpp"
-#include "SimulationInput.hpp"
-#include "SimulationParams.hpp"
+#include "render/Shader.hpp"
+#include "TestWindows.hpp"
 
 // initialize GLFW and create window
 GLFWwindow* createWindow() {
@@ -44,7 +48,6 @@ GLFWwindow* createWindow() {
     return window;
 }
 
-
 // create openGL context
 bool initializeOpenGL(GLFWwindow* window) {
     glfwMakeContextCurrent(window);
@@ -59,7 +62,6 @@ bool initializeOpenGL(GLFWwindow* window) {
     glEnable(GL_PROGRAM_POINT_SIZE);
     return true;
 }
-
 
 int main() {
     GLFWwindow* window = createWindow();
@@ -89,9 +91,8 @@ int main() {
 
         // initialize simulation scene
         SimulationScene scene{
-            Fluids{1000.0f, InitialFluidCube{{0.2f, 1.5f, -0.1f },{1.35f, 1.25f, 1.35f}}},
-            BoxContainer{{0.0f, 0.0f, 0.0f},{2.0f, 3.0f, 2.0f}}
-        };
+            Fluids{1000.0f, InitialFluidCube{{0.2f, 1.5f, -0.1f}, {1.35f, 1.25f, 1.35f}}},
+            BoxContainer{{0.0f, 0.0f, 0.0f}, {2.0f, 3.0f, 2.0f}}};
 
         Shader containerShader{shaderDir / "container.vert", shaderDir / "container.frag"};
         BoxContainerRender containerRender;
@@ -114,6 +115,17 @@ int main() {
         CameraInputSettings cameraInput;
         double lastFrameTime = glfwGetTime();
 
+        // initialize ImGui
+        IMGUI_CHECKVERSION();
+        ImGui::CreateContext();
+        ImGuiIO& io = ImGui::GetIO();
+        io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;  // Enable Keyboard Controls
+        io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;   // Enable Gamepad Controls
+
+        // Setup Platform/Renderer backends
+        ImGui_ImplGlfw_InitForOpenGL(window, true);
+        ImGui_ImplOpenGL3_Init();
+
         // run loop
         while (!glfwWindowShouldClose(window)) {
             int width = 0;
@@ -124,6 +136,12 @@ int main() {
                 glfwWaitEvents();
                 continue;
             }
+
+            // ImGui stuff
+            ImGui_ImplOpenGL3_NewFrame();
+            ImGui_ImplGlfw_NewFrame();
+            ImGui::NewFrame();
+            testWindow(simulationManager);
 
             glViewport(0, 0, width, height);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -160,10 +178,13 @@ int main() {
             particleShader.setMat4("viewProjection", viewProjection);
             particleRender.draw();
 
+            ImGui::Render();
+            ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+
             glfwSwapBuffers(window);
             glfwPollEvents();
         }
-    }   // deconstruct all opengl render resources
+    }  // deconstruct all opengl render resources
 
     glfwDestroyWindow(window);
     glfwTerminate();

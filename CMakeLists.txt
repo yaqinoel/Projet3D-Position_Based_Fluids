@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.22.0)
 project(Projet3D_PBF LANGUAGES C CXX)
 
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
 include(FetchContent)
 
 # GLM library
@@ -24,16 +28,54 @@ add_library(pbf_core STATIC
 target_include_directories(pbf_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/src/core"
 )
-target_compile_features(pbf_core PUBLIC cxx_std_17)
 target_link_libraries(pbf_core PUBLIC glm::glm)
 
 
 # ancien projet, pas toucher
 # project executable target
 # add_executable(Projet3D_PBF src/main.cpp)
-# target_compile_features(Projet3D_PBF PRIVATE cxx_std_17)
 # target_link_libraries(Projet3D_PBF PRIVATE pbf_core)
 
+# ImGui library
+FetchContent_Declare(
+    imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG v1.93.1
+)
+
+FetchContent_MakeAvailable(imgui)
+
+find_package(OpenGL REQUIRED)
+
+# Create an imgui directory in the build folder
+file(CREATE_LINK
+    ${imgui_SOURCE_DIR}
+    ${CMAKE_BINARY_DIR}/imgui
+    SYMBOLIC
+)
+
+add_library(imgui STATIC
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+
+    # TODO: Enlever
+    ${imgui_SOURCE_DIR}/imgui_demo.cpp
+
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
+)
+
+target_include_directories(imgui PUBLIC
+    ${CMAKE_BINARY_DIR}
+    ${imgui_SOURCE_DIR}
+)
+
+target_link_libraries(imgui PUBLIC
+    glfw
+    OpenGL::GL
+)
 
 # GLFW app target
 option(PBF_BUILD_GLFW "Build the GLFW particle viewer" ON)
@@ -54,7 +96,7 @@ if(PBF_BUILD_GLFW)
     target_include_directories(pbf_glad PUBLIC third_party/glad/include)
 
     add_executable(pbf_glfw_viewer
-            src/glfw/GlfwViewerApplication.cpp
+        src/glfw/GlfwViewerApplication.cpp
         src/glfw/CameraInput.cpp
         src/glfw/SimulationInput.cpp
 
@@ -71,7 +113,5 @@ if(PBF_BUILD_GLFW)
     target_compile_definitions(pbf_glfw_viewer PRIVATE
         ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets"
     )
-    target_link_libraries(pbf_glfw_viewer PRIVATE pbf_core glfw pbf_glad)
+    target_link_libraries(pbf_glfw_viewer PRIVATE pbf_core glfw pbf_glad imgui)
 endif()
-
-

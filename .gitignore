@@ -28,3 +28,6 @@
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# ImGui
+imgui.ini
