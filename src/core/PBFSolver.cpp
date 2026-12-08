@@ -58,7 +58,8 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
         // apply forces v_i <= v_i + dt * f(x_i)
         velocity[i] = velocity[i] + dt * params.gravity;
         // resolve contacts before using the predicted positions to build neighbors
-        predictPositions[i] = colliders.projectPosition(positions[i], positions[i] + dt * velocity[i]);
+        predictPositions[i] = positions[i] + dt * velocity[i];
+        // predictPositions[i] = colliders.projectPosition(positions[i], positions[i] + dt * velocity[i]);
     }
 
     deltaPositions.resize(particles.size());
@@ -201,6 +202,11 @@ void PBFSolver::setParticles(const std::vector<Particle>& newParticles) {
     }
     particles = newParticles;
     hasStepData = false;
+    for (std::size_t i = 0; i < numParticles; i++) {
+        positions[i] = particles[i].position;
+        velocity[i] = particles[i].velocity;
+        masses[i] = particles[i].mass;
+    }
 }
 
 
