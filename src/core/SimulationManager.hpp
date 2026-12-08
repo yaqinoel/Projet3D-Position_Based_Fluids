@@ -36,9 +36,11 @@ public:
     const std::vector<float>* getDebugValues(DebugMode mode);
 
 private:
+    void advanceColliderScale(double dt);
+
     bool isPaused = true;
     bool stepRequested = false;
-    double containerWidthCycleTime = 0.0;
+    double colliderScaleCycleTime = 0.0;
     SimulationParams params;
     RunningScene running;
     std::map<DebugMode, DebugFieldData> debugFields;

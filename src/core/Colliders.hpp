@@ -12,20 +12,27 @@ struct Transform {
     glm::vec3 position{0.0f};
     glm::vec3 scale{1.0f};
     glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
+    glm::vec3 worldScale{1.0f}; // applied after rotation, around position
 
     // transform a local collider point into world space
     glm::vec3 toWorldPoint(const glm::vec3& local) const {
-        return position + rotation * (scale * local);
+        return position + worldScale * (rotation * (scale * local));
     }
 
-    // undo translation and the unit quaternion rotation
+    // undo the world transform to recover a local point
     glm::vec3 toLocalPoint(const glm::vec3& world) const {
-        return (glm::conjugate(rotation) * (world - position)) / scale;
+        const auto offset = (world - position) / worldScale;
+        return (glm::conjugate(rotation) * offset) / scale;
+    }
+
+    // apply the inverse transpose before normalizing the normal
+    glm::vec3 toWorldNormalUnnormalized(const glm::vec3& localNormal) const {
+        return (rotation * (localNormal / scale)) / worldScale;
     }
 
     // transform a local surface normal into a unit world normal
     glm::vec3 toWorldNormal(const glm::vec3& localNormal) const {
-        return glm::normalize(rotation * (localNormal / scale));
+        return glm::normalize(toWorldNormalUnnormalized(localNormal));
     }
 };
 

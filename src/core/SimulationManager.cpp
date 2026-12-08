@@ -25,7 +25,7 @@ void SimulationManager::applyScene(SimulationScene scene) {
     RunningScene next(std::move(scene), params);
     running = std::move(next);
     debugFields.clear();
-    containerWidthCycleTime = 0.0;
+    colliderScaleCycleTime = 0.0;
     isPaused = true;
     stepRequested = false;
 }
@@ -37,9 +37,33 @@ void SimulationManager::reset() {
         entry.second.valid = false;
     }
     running.activeColliders = running.scene.getColliders();
-    containerWidthCycleTime = 0.0;
+    colliderScaleCycleTime = 0.0;
     isPaused = true;
     stepRequested = false;
+}
+
+// scale each active collider from its scene transform for this substep
+void SimulationManager::advanceColliderScale(double dt) {
+    const double duration = params.containerWidthCycleDuration;
+    if (!(duration > 0.0)) return;
+
+    colliderScaleCycleTime = std::fmod(colliderScaleCycleTime + dt, duration);
+    const double phase = glm::two_pi<double>() * colliderScaleCycleTime / duration;
+    const float factor = static_cast<float>(1.0 + 0.5 * (1.0 - std::cos(phase)));
+    const glm::vec3 worldStretch{factor, 1.0f, factor};
+
+    const auto setScale = [&worldStretch](auto& active, const auto& initial) {
+        for (std::size_t i = 0; i < active.size(); ++i) {
+            active[i].transform.worldScale = initial[i].transform.worldScale * worldStretch;
+        }
+    };
+
+    const auto& initial = running.scene.getColliders();
+    auto& active = running.activeColliders;
+    setScale(active.planes, initial.planes);
+    setScale(active.boxContainers, initial.boxContainers);
+    setScale(active.sphereContainers, initial.sphereContainers);
+    setScale(active.meshColliders, initial.meshColliders);
 }
 
 // advance the simulation when running or when a single step is requested
@@ -51,19 +75,8 @@ void SimulationManager::updateSimulation(float /*frameDt*/) {
     const float dt = params.fixedTimeStep;
     const float subdt = dt / params.num_substeps;
 
-    // change container shape by the time
-    // const double duration = params.containerWidthCycleDuration;
-    // if (duration > 0.0 && !running.activeColliders.boxContainers.empty()) {
-    //     containerWidthCycleTime = std::fmod(containerWidthCycleTime + dt, duration);
-    //     const double phase = glm::two_pi<double>() * containerWidthCycleTime / duration;
-    //     const float widthScale = static_cast<float>(1.0 + 0.5 * (1.0 - std::cos(phase)));
-    //
-    //     // animate the first closed box relative to its original width
-    //     const auto& initialBox = running.scene.getColliders().boxContainers.front();
-    //     running.activeColliders.boxContainers.front().halfSize.x = initialBox.halfSize.x * widthScale;
-    // }
-
     for (int i = 0; i < params.num_substeps; i++) {
+        advanceColliderScale(subdt);
         running.solver.step(subdt, running.activeColliders);
     }
     for (auto& [mode, field] : debugFields) {

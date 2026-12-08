@@ -32,7 +32,7 @@ struct SimulationParams {
 
     float particleSpacing = 0.20f;   // particle spacing when initialize particles
     float fixedTimeStep = 1.0f / 120.0f; // simulation fixed step time
-    float containerWidthCycleDuration = 0.0f; // seconds per cycle, zero keeps the width fixed
+    float containerWidthCycleDuration = 0.0f; // seconds per horizontal collider scale cycle, zero disables it
     float kernelRadius = 0.3f;
     float epsilon_cfm = 50;
     float damping = 0.999f;

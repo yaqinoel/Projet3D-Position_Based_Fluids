@@ -81,21 +81,24 @@ glm::vec3 ColliderSet::projectPosition(const glm::vec3& from, glm::vec3 predicte
             if (volume.firstIntersection(localFrom, localTo, meshFraction, localNormal) &&
                 !volume.contains(localFrom, false)) {
                 fraction = meshFraction;
-                normal = mesh.transform.toWorldNormal(localNormal);
+                const auto worldNormal = mesh.transform.toWorldNormalUnnormalized(localNormal);
+                const float normalLength = glm::length(worldNormal);
+                normal = worldNormal / normalLength;
                 const auto& bounds = volume.getBounds();
                 const float localOffset = 1e-5f * glm::length(bounds.max - bounds.min);
-                contactOffset = localOffset / glm::length(localNormal / mesh.transform.scale);
+                contactOffset = localOffset / normalLength;
             }
         }
 
         if (normal == glm::vec3(0.0f)) break;
 
-        std::uniform_real_distribution<float> dist(1.0f, 1.0001f);
+        std::uniform_real_distribution<float> dist(0.0f, 0.001f);
 
         const auto remaining = (1.0f - fraction) * motion;
         start += fraction * motion + contactOffset * normal;
         // sweep the remaining tangential displacement against the next wall
-        predicted = start + remaining - dist(rng) * glm::dot(remaining, normal) * normal;
+        predicted = start + remaining - glm::dot(remaining, normal) * normal;
+        predicted += dist(rng) * normal;
         if (contact + 1 == maxContacts) {
             // stop at the last contact when the remaining motion is unchecked
             predicted = start;

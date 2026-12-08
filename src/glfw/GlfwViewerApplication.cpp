@@ -85,7 +85,8 @@ int main() {
         SimulationParams settings;
         settings.particleSamplingMode = ParticleSamplingMode::BySpacing;
         settings.kernelRadius = 2.0f * settings.particleSpacing;
-        // settings.containerWidthCycleDuration = 1.0f;
+        settings.containerWidthCycleDuration = 2.0f;
+        // give the density constraint time to respond as the tank contracts
         // settings.particleSamplingMode = ParticleSamplingMode::ByCount;
         // settings.particleCount = 20000;
 
