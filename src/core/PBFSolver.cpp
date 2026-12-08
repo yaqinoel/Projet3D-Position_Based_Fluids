@@ -70,7 +70,7 @@ void PBFSolver::step(float dt) {
     // find neighboring particles
     searchEngine.runSearch(predictPositions);
 
-    while (iteration < params.numInteration) {
+    while (iteration < params.numIteration) {
 
         // estimate density and solve each density constraint.
         for (std::size_t i = 0; i < particles.size(); ++i) {
@@ -136,7 +136,7 @@ void PBFSolver::step(float dt) {
     }
 
     // vorticity confinement
-    if (params.useVortivityConfinement) {
+    if (params.useVorticityConfinement) {
         // update vorticity
         for (int i = 0; i < particles.size(); i++) {
             auto& p = particles[i];
@@ -246,20 +246,20 @@ bool PBFSolver::readDebugValues(DebugMode mode, std::vector<float>& values) cons
 
     switch (mode) {
         case DebugMode::LocalDensity:
-            if (params.numInteration == 0) return false;
+            if (params.numIteration == 0) return false;
             values = density;
             return true;
         case DebugMode::Vorticity:
-            if (!params.useVortivityConfinement) return false;
+            if (!params.useVorticityConfinement) return false;
             writeMagnitudes(vorticity, 1.0f);
             return true;
         case DebugMode::Correction:
-            if (params.numInteration == 0) return false;
+            if (params.numIteration == 0) return false;
             // Relative magnitude of the final Jacobi correction, before wall clamping.
             writeMagnitudes(deltaPositions, 1.0f / params.kernelRadius);
             return true;
         case DebugMode::Lambda:
-            if (params.numInteration == 0) return false;
+            if (params.numIteration == 0) return false;
             values = lamda;
             return true;
         case DebugMode::XSPHCorrection:

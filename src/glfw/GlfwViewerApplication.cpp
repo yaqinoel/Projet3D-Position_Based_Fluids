@@ -16,11 +16,13 @@
 #include "SimulationInput.hpp"
 #include "SimulationManager.hpp"
 #include "SimulationParams.hpp"
+#include "TestWindows.hpp"
 #include "render/BoxContainerRender.hpp"
 #include "render/Camera.hpp"
 #include "render/ParticleRender.hpp"
 #include "render/Shader.hpp"
-#include "TestWindows.hpp"
+
+SimulationParams settings;
 
 // initialize GLFW and create window
 GLFWwindow* createWindow() {
@@ -63,6 +65,9 @@ bool initializeOpenGL(GLFWwindow* window) {
     return true;
 }
 
+static std::vector<float> frametimes(120, 0.0f);
+static int frametime_offset = 0;
+
 int main() {
     GLFWwindow* window = createWindow();
 
@@ -82,7 +87,6 @@ int main() {
         ParticleRender particleRender;
 
         // simulation setting
-        SimulationParams settings;
         settings.particleSamplingMode = ParticleSamplingMode::BySpacing;
         settings.kernelRadius = 2.0f * settings.particleSpacing;
         // settings.containerWidthCycleDuration = 1.0f;
@@ -137,12 +141,6 @@ int main() {
                 continue;
             }
 
-            // ImGui stuff
-            ImGui_ImplOpenGL3_NewFrame();
-            ImGui_ImplGlfw_NewFrame();
-            ImGui::NewFrame();
-            testWindow(simulationManager);
-
             glViewport(0, 0, width, height);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -152,6 +150,16 @@ int main() {
             const double now = glfwGetTime();
             const float frameDt = static_cast<float>(std::min(now - lastFrameTime, 0.05));  // minimun frame delta = 0.05s
             lastFrameTime = now;
+
+            frametimes[frametime_offset] = ImGui::GetIO().DeltaTime * 1000.0f;
+            frametime_offset = (frametime_offset + 1) % frametimes.size();
+
+            // ImGui stuff
+            ImGui_ImplOpenGL3_NewFrame();
+            ImGui_ImplGlfw_NewFrame();
+            ImGui::NewFrame();
+            testWindow(simulationManager, scene, settings);
+            showStats(frametimes, frametime_offset);
 
             // update input for camera
             updateCamera(window, camera, mouse, frameDt, cameraInput);

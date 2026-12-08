@@ -1,18 +1,17 @@
 #include "SimulationManager.hpp"
 
 #include <cmath>
-#include <utility>
-
 #include <glm/gtc/constants.hpp>
+#include <memory>
+#include <utility>
 
 // initial simulation manager by scene
 SimulationManager::SimulationManager(SimulationScene scene, SimulationParams settings)
     : params(settings),
-    simulationScene(std::move(scene)),
-    initialParticles(simulationScene.fluids.createParticles(params)),
-    solver(simulationScene.fluids.getDensity(),initialParticles, simulationScene.container, params) {
+      simulationScene(std::move(scene)),
+      initialParticles(simulationScene.fluids.createParticles(params)),
+      solver(simulationScene.fluids.getDensity(), initialParticles, simulationScene.container, params) {
 }
-
 
 // reset all particles in solver to initial state
 void SimulationManager::reset() {
@@ -22,13 +21,18 @@ void SimulationManager::reset() {
     }
     solver.setContainer(simulationScene.container);
     containerWidthCycleTime = 0.0;
-    isPaused = true;
+    paused = true;
     stepRequested = false;
+}
+
+void SimulationManager::recreateSimulation(SimulationScene scene, SimulationParams settings) {
+    std::destroy_at(this);
+    std::construct_at(this, std::move(scene), settings);
 }
 
 // execute simulation
 void SimulationManager::updateSimulation(float /*frameDt*/) {
-    if (isPaused && !stepRequested) {
+    if (paused && !stepRequested) {
         return;
     }
 
@@ -64,15 +68,9 @@ const BoxContainer& SimulationManager::getContainer() const {
     return solver.getContainer();
 }
 
-// toggle pause state
-void SimulationManager::togglePause() {
-    isPaused = !isPaused;
-}
-
-
 // set one step execution request
 void SimulationManager::oneStepRequest() {
-    isPaused = true;
+    paused = true;
     stepRequested = true;
 }
 
