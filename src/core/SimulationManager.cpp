@@ -49,20 +49,23 @@ void SimulationManager::updateSimulation(float /*frameDt*/) {
     }
 
     const float dt = params.fixedTimeStep;
+    const float subdt = dt / params.num_substeps;
 
     // change container shape by the time
-    const double duration = params.containerWidthCycleDuration;
-    if (duration > 0.0 && !running.activeColliders.boxContainers.empty()) {
-        containerWidthCycleTime = std::fmod(containerWidthCycleTime + dt, duration);
-        const double phase = glm::two_pi<double>() * containerWidthCycleTime / duration;
-        const float widthScale = static_cast<float>(1.0 + 0.5 * (1.0 - std::cos(phase)));
+    // const double duration = params.containerWidthCycleDuration;
+    // if (duration > 0.0 && !running.activeColliders.boxContainers.empty()) {
+    //     containerWidthCycleTime = std::fmod(containerWidthCycleTime + dt, duration);
+    //     const double phase = glm::two_pi<double>() * containerWidthCycleTime / duration;
+    //     const float widthScale = static_cast<float>(1.0 + 0.5 * (1.0 - std::cos(phase)));
+    //
+    //     // animate the first closed box relative to its original width
+    //     const auto& initialBox = running.scene.getColliders().boxContainers.front();
+    //     running.activeColliders.boxContainers.front().halfSize.x = initialBox.halfSize.x * widthScale;
+    // }
 
-        // animate the first closed box relative to its original width
-        const auto& initialBox = running.scene.getColliders().boxContainers.front();
-        running.activeColliders.boxContainers.front().halfSize.x = initialBox.halfSize.x * widthScale;
+    for (int i = 0; i < params.num_substeps; i++) {
+        running.solver.step(subdt, running.activeColliders);
     }
-
-    running.solver.step(dt, running.activeColliders);
     for (auto& [mode, field] : debugFields) {
         if (mode != DebugMode::InitialHeight) {
             field.valid = false;

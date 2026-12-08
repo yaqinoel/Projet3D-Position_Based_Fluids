@@ -22,6 +22,9 @@ private:
     float restDensity;
     std::size_t numParticles;
     std::vector<Particle> particles;    // particles during the simulation
+    std::vector<float> masses;
+    std::vector<glm::vec3> positions;
+    std::vector<glm::vec3> velocity;
     std::vector<glm::vec3> predictPositions; // positions predicted for all particles
     std::vector<glm::vec3> deltaPositions;
     std::vector<glm::vec3> vorticity;

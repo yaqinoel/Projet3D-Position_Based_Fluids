@@ -25,7 +25,7 @@ struct SimulationParams {
     bool useArtificialPressure = true;
     bool useVortivityConfinement = true;
     bool useXSPH = true;
-    std::size_t numInteration = 4; // interation numbers in solver
+    std::size_t numInteration = 1; // interation numbers in solver
 
     TimeStepMode timeStepMode = TimeStepMode::Fixed;    // step time mode
     ParticleSamplingMode particleSamplingMode = ParticleSamplingMode::BySpacing;    // sampling mode when initialize particles
@@ -35,15 +35,16 @@ struct SimulationParams {
     float containerWidthCycleDuration = 0.0f; // seconds per cycle, zero keeps the width fixed
     float kernelRadius = 0.3f;
     float epsilon_cfm = 50;
-    float damping = 0.995f;
+    float damping = 0.999f;
     float s_corr_k = 0.002f;
     float coeff_delta_q = 0.2f;
     float xsph_c = 1e-5;
     int s_corr_n = 4;
+    int num_substeps = 4;
 
     std::size_t particleCount = 10000;  // particle numbers when initialize particles
     glm::vec3 gravity {0.0f, -9.81f, 0.0f };    // gravity
 
     SearchEngineType searchEngineType = SearchEngineType::HashGrid;
-    DebugMode debugMode = DebugMode::LocalDensity;
+    DebugMode debugMode = DebugMode::InitialHeight;
 };
