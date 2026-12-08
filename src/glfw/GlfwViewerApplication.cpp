@@ -93,7 +93,7 @@ int main() {
         SimulationScene scene;
         scene.addSphereFluid(SphereVolume{{-0.15f, 10.0f, -0.1f}, 1.2f});
         // place the initial pool between the inner bottom and y = -1
-        scene.addBoxFluid(BoxVolume{{0.0f, -2.0f, 0.0f}, {2.0f, 2.0f, 2.0f}});
+        scene.addBoxFluid(BoxVolume{{0.0f, 1.0f, 0.0f}, {2.0f, 2.0f, 2.0f}});
 
         // load the tank as a solid mesh with an open cavity
         const Transform tankTranform;
@@ -110,7 +110,7 @@ int main() {
 
         // add a platform under tank
         Transform planeTransform;
-        planeTransform.position = {0.0f, -4.0f, 0.0f};
+        planeTransform.position = {0.0f, -5.0f, 0.0f};
         PlaneCollider plane = {planeTransform, glm::vec3{10.0f, 10.0f,0.5f}};
         scene.getColliders().planes.emplace_back(plane);
         Shader containerShader{shaderDir / "container.vert", shaderDir / "container.frag"};

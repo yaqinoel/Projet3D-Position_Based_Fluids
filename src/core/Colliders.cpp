@@ -55,7 +55,7 @@ bool ColliderSet::allowsPosition(const glm::vec3& point) const {
 }
 
 // resolve contacts along the motion segment and at its endpoint
-glm::vec3 ColliderSet::projectPosition(const glm::vec3& from, glm::vec3 predicted) const {
+glm::vec3 ColliderSet::projectPosition(const glm::vec3& from, glm::vec3 predicted, std::mt19937& rng) const {
     glm::vec3 start = from;
     constexpr int maxContacts = 4;
     for (int contact = 0; contact < maxContacts; ++contact) {
@@ -66,8 +66,10 @@ glm::vec3 ColliderSet::projectPosition(const glm::vec3& from, glm::vec3 predicte
         glm::vec3 normal(0.0f);
         float contactOffset = 0.0f;
         for (const auto& plane : planes) {
+            glm::vec3 localNormal;
             if (hitPlane(plane, start, predicted, fraction, normal)) {
                 const float localOffset = 1e-5f * glm::length(plane.halfSize);
+                contactOffset = localOffset;
             }
         }
         for (const auto& mesh : meshColliders) {
@@ -88,10 +90,12 @@ glm::vec3 ColliderSet::projectPosition(const glm::vec3& from, glm::vec3 predicte
 
         if (normal == glm::vec3(0.0f)) break;
 
+        std::uniform_real_distribution<float> dist(1.0f, 1.0001f);
+
         const auto remaining = (1.0f - fraction) * motion;
         start += fraction * motion + contactOffset * normal;
         // sweep the remaining tangential displacement against the next wall
-        predicted = start + remaining - glm::dot(remaining, normal) * normal;
+        predicted = start + remaining - dist(rng) * glm::dot(remaining, normal) * normal;
         if (contact + 1 == maxContacts) {
             // stop at the last contact when the remaining motion is unchecked
             predicted = start;

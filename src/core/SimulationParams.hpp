@@ -46,5 +46,5 @@ struct SimulationParams {
     glm::vec3 gravity {0.0f, -9.81f, 0.0f };    // gravity
 
     SearchEngineType searchEngineType = SearchEngineType::HashGrid;
-    DebugMode debugMode = DebugMode::InitialHeight;
+    DebugMode debugMode = DebugMode::LocalDensity;
 };

@@ -2,6 +2,7 @@
 
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
+#include <random>
 #include <vector>
 #include <glm/gtc/quaternion.hpp>
 
@@ -61,5 +62,5 @@ struct ColliderSet {
     std::vector<MeshCollider> meshColliders;
 
     bool allowsPosition(const glm::vec3& point) const;
-    glm::vec3 projectPosition(const glm::vec3& from, glm::vec3 predicted) const;
+    glm::vec3 projectPosition(const glm::vec3& from, glm::vec3 predicted, std::mt19937& rng) const;
 };

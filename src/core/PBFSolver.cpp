@@ -57,9 +57,9 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
     for (std::size_t i = 0; i < numParticles; i++) {
         // apply forces v_i <= v_i + dt * f(x_i)
         velocity[i] = velocity[i] + dt * params.gravity;
+        const glm::vec3 predicted = positions[i] + dt * velocity[i];
         // resolve contacts before using the predicted positions to build neighbors
-        predictPositions[i] = positions[i] + dt * velocity[i];
-        // predictPositions[i] = colliders.projectPosition(positions[i], positions[i] + dt * velocity[i]);
+        predictPositions[i] = colliders.projectPosition(positions[i], predicted, collisionRng);
     }
 
     deltaPositions.resize(particles.size());
@@ -123,7 +123,8 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
 
         // apply the Jacobi correction, then resolve particle-solid contacts.
         for (std::size_t i = 0; i < numParticles; ++i) {
-            predictPositions[i] = colliders.projectPosition(predictPositions[i], predictPositions[i] + deltaPositions[i]);
+            predictPositions[i] = colliders.projectPosition(
+                predictPositions[i], predictPositions[i] + deltaPositions[i], collisionRng);
         }
         ++iteration;
     }
@@ -201,6 +202,7 @@ void PBFSolver::setParticles(const std::vector<Particle>& newParticles) {
         throw std::invalid_argument("Reset requires the solver's original particle count");
     }
     particles = newParticles;
+    collisionRng.seed(collisionSeed);
     hasStepData = false;
     for (std::size_t i = 0; i < numParticles; i++) {
         positions[i] = particles[i].position;
