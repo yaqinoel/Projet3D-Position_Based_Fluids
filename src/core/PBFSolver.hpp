@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <random>
 #include <vector>
 #include "Particle.hpp"
@@ -34,7 +35,7 @@ private:
     std::vector<float> density;
     std::vector<float> constraintDensity;
     SimulationParams params; // parameters for simulation
-    NeighborSearchEngineHashGrid searchEngine;
+    std::unique_ptr<NeighborSearchEngine> searchEngine;
     static constexpr std::mt19937::result_type collisionSeed = 42;
     std::mt19937 collisionRng{collisionSeed};
     bool hasStepData = false;

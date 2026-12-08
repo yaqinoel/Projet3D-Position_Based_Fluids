@@ -13,19 +13,28 @@ struct HashIndexPair {
 
 class NeighborSearchEngine {
 public:
-    explicit NeighborSearchEngine(float radius);
-    void runSearch(const std::vector<glm::vec3>& positions);
+    virtual ~NeighborSearchEngine() = default;
+
+    virtual void runSearch(const std::vector<glm::vec3>& positions) = 0;
     const std::vector<std::size_t>& getNeighbors(std::size_t particleIndex) const;
 
 protected:
+    explicit NeighborSearchEngine(float radius);
+
     float searchRadius;
     std::vector<std::vector<std::size_t>> neighbors_list;
+};
+
+class NeighborSearchEngineBruteForce : public NeighborSearchEngine {
+public:
+    explicit NeighborSearchEngineBruteForce(float radius);
+    void runSearch(const std::vector<glm::vec3>& positions) override;
 };
 
 class NeighborSearchEngineHashGrid : public NeighborSearchEngine {
 public:
     explicit NeighborSearchEngineHashGrid(float radius, std::size_t numParticles);
-    void runSearch(const std::vector<glm::vec3>& positions);
+    void runSearch(const std::vector<glm::vec3>& positions) override;
     void calculateHashCoord(const std::vector<glm::vec3>& positions);
     std::tuple<int, int, int>  positionToCellCoord(const glm::vec3& position);
     std::size_t cellCoordToHash(int i, int j, int k);

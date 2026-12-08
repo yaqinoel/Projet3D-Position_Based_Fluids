@@ -9,6 +9,22 @@
 #include <glm/geometric.hpp>
 
 
+namespace {
+
+// create the neighbor search implementation selected by the simulation settings
+std::unique_ptr<NeighborSearchEngine> createSearchEngine(
+    SearchEngineType type, float radius, std::size_t particleCount) {
+    switch (type) {
+        case SearchEngineType::BruteForce:
+            return std::make_unique<NeighborSearchEngineBruteForce>(radius);
+        case SearchEngineType::HashGrid:
+            return std::make_unique<NeighborSearchEngineHashGrid>(radius, particleCount);
+    }
+    throw std::invalid_argument("Unknown neighbor search engine type");
+}
+
+} // namespace
+
 // initialize solver with particles
 PBFSolver::PBFSolver(const float density, const std::vector<Particle>& initialParticles, SimulationParams params)
     : restDensity(density),
@@ -25,7 +41,7 @@ PBFSolver::PBFSolver(const float density, const std::vector<Particle>& initialPa
     density(numParticles, 0.0f),
     constraintDensity(numParticles, 0.0f),
     params(params),
-    searchEngine(params.kernelRadius, numParticles)
+    searchEngine(createSearchEngine(params.searchEngineType, params.kernelRadius, numParticles))
 {
     std::cout<< "Initialized solver with " << particles.size() << " particles" << std::endl;
     // copy particles position into solver's position array
@@ -67,14 +83,14 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
     const float h = params.kernelRadius;
 
     // find neighboring particles
-    searchEngine.runSearch(predictPositions);
+    searchEngine->runSearch(predictPositions);
 
     while (iteration < params.numInteration) {
 
         // estimate density and solve each density constraint.
         for (std::size_t i = 0; i < numParticles; ++i) {
             const glm::vec3& position = predictPositions[i];
-            const auto& neighbors = searchEngine.getNeighbors(i);
+            const auto& neighbors = searchEngine->getNeighbors(i);
             // the neighbor search excludes the particle itself.
             float particleDensity = masses[i] * poly6Kernel(glm::vec3(0.0f), h);
             float squaredGradientSum = 0.0f;
@@ -101,7 +117,7 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
         // compute all corrections before updating any predicted position.
         for (std::size_t i = 0; i < numParticles; ++i) {
             const glm::vec3& position = predictPositions[i];
-            const auto& neighbors = searchEngine.getNeighbors(i);
+            const auto& neighbors = searchEngine->getNeighbors(i);
             glm::vec3 correction(0.0f);
             for (const std::size_t j : neighbors) {
                 // add an artificial pressure
@@ -139,7 +155,7 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
         // update vorticity
         for (std::size_t i = 0; i < numParticles; i++) {
             // calculate vorticity
-            const auto& neighbors = searchEngine.getNeighbors(i);
+            const auto& neighbors = searchEngine->getNeighbors(i);
             for (const std::size_t j : neighbors) {
                 const glm::vec3 offset = predictPositions[i] - predictPositions[j];
                 glm::vec3 velocityDiff = velocity[j] - velocity[i];
@@ -152,7 +168,7 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
         for (int i = 0; i < particles.size(); i++) {
             glm::vec3 vorticityGradient(0.0f);
             // calculate vorticity
-            const auto& neighbors = searchEngine.getNeighbors(i);
+            const auto& neighbors = searchEngine->getNeighbors(i);
             for (const std::size_t j : neighbors) {
                 const glm::vec3 offset = predictPositions[i] - predictPositions[j];
                 float vorticityDiff = glm::length(vorticity[j]) - glm::length(vorticity[i]);
@@ -172,7 +188,7 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
     // XSPH
     if (params.useXSPH) {
         for (std::size_t i = 0; i < numParticles; i++) {
-            const auto& neighbors = searchEngine.getNeighbors(i);
+            const auto& neighbors = searchEngine->getNeighbors(i);
             for (const std::size_t j : neighbors) {
                 const glm::vec3 offset = predictPositions[i] - predictPositions[j];
                 glm::vec3 velocityDiff = velocity[j]- velocity[i];

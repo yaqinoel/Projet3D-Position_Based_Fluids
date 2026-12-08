@@ -10,8 +10,13 @@ NeighborSearchEngine::NeighborSearchEngine(float radius)
     : searchRadius(radius) {
 }
 
-// Brute-force neighbor search.
-void NeighborSearchEngine::runSearch(const std::vector<glm::vec3>& positions) {
+// initialize brute-force search with the shared search radius
+NeighborSearchEngineBruteForce::NeighborSearchEngineBruteForce(float radius)
+    : NeighborSearchEngine(radius) {
+}
+
+// check each particle pair once
+void NeighborSearchEngineBruteForce::runSearch(const std::vector<glm::vec3>& positions) {
     // clean history
     neighbors_list.resize(positions.size());
     for (auto& neighbors : neighbors_list) {
