@@ -8,7 +8,7 @@
 TriangleMesh loadTriangleMesh(const std::filesystem::path &file) {
     std::ifstream input(file);
     if (!input) {
-        throw std::runtime_error("Cannot open OBJ: " + file.u8string());
+        throw std::runtime_error("Cannot open OBJ: " + file.string());
     }
 
     tinyobj::attrib_t attributes;
@@ -19,7 +19,7 @@ TriangleMesh loadTriangleMesh(const std::filesystem::path &file) {
 
     constexpr bool triangulate = true;
     if (!tinyobj::LoadObj(&attributes, &shapes, &materials, &warning, &error, &input, nullptr, triangulate)) {
-        throw std::runtime_error("Cannot parse OBJ: " + file.u8string() + "\n" + error);
+        throw std::runtime_error("Cannot parse OBJ: " + file.string() + "\n" + error);
     }
 
     TriangleMesh triangleMesh;
