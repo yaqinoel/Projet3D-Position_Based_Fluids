@@ -126,7 +126,7 @@ int main() {
         ImGuiIO& io = ImGui::GetIO();
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;  // Enable Keyboard Controls
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;   // Enable Gamepad Controls
-        ImFont* font = io.Fonts->AddFontFromFileTTF( // Custom Font
+        ImFont* font = io.Fonts->AddFontFromFileTTF(           // Custom Font
             fontPath,
             16.0f);
 
@@ -176,6 +176,8 @@ int main() {
             containerRender.upload(simulationManager.getContainer());
 
             const glm::mat4 viewProjection = camera.projectionMatrix(aspectRatio) * camera.viewMatrix();
+            const glm::mat4 viewMatrix = camera.viewMatrix();
+            const glm::mat4 projectionMatrix = camera.projectionMatrix(aspectRatio);
 
             // draw the container and particles using the same camera
             containerShader.use();
@@ -187,7 +189,10 @@ int main() {
             particleShader.setFloat("maxDebugValue", display.maxValue);
             particleShader.setBool("hasDebugValues", sampleAvailable);
             particleShader.setBool("divergingColor", display.diverging);
-            particleShader.setMat4("viewProjection", viewProjection);
+            particleShader.setMat4("projectionMatrix", projectionMatrix);
+            particleShader.setMat4("viewMatrix", viewMatrix);
+            particleShader.setInt("viewportHeight", height);
+            particleShader.setFloat("particleRadius", settings.particleRadius);
             particleRender.draw();
 
             ImGui::Render();

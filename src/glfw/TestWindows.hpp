@@ -68,6 +68,7 @@ inline void testWindow(SimulationManager& manager, const SimulationScene& scene,
     ImGui::InputInt("SM. Power", &params.s_corr_n);
     ImGui::InputFloat("SM. Δq", &params.particleSpacing);
     ImGui::InputFloat("XSPH Visc.", &params.particleSpacing);
+    ImGui::InputFloat("Particle Radius", &params.particleRadius);
 
     // Reset
     if (ImGui::Button("Restart")) {
