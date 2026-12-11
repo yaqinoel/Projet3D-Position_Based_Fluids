@@ -58,7 +58,16 @@ inline void testWindow(SimulationManager& manager, const SimulationScene& scene,
     ComboEnum("Search Method", params.searchEngineType, SearchEngineTypeNames);
     ComboEnum("Debug Mode", params.debugMode, DebugModeNames);
 
-    // TODO: finir ça
+    ImGui::InputFloat("Particle Spacing", &params.particleSpacing);
+    ImGui::InputFloat("Fixed Time Step", &params.fixedTimeStep);
+    ImGui::InputFloat("Container Width Cycle Duration", &params.containerWidthCycleDuration);
+    ImGui::InputFloat("Kernel Radius", &params.kernelRadius);
+    ImGui::InputFloat("ε CFM", &params.epsilon_cfm);
+    ImGui::InputFloat("Damping", &params.damping);
+    ImGui::InputFloat("Smoothing Kernel Coeff", &params.s_corr_k);
+    ImGui::InputInt("SM. Power", &params.s_corr_n);
+    ImGui::InputFloat("SM. Δq", &params.particleSpacing);
+    ImGui::InputFloat("XSPH Visc.", &params.particleSpacing);
 
     // Reset
     if (ImGui::Button("Restart")) {

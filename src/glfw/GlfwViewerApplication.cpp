@@ -23,6 +23,7 @@
 #include "render/Shader.hpp"
 
 SimulationParams settings;
+constexpr const char* fontPath = "assets/fonts/Google.ttf";
 
 // initialize GLFW and create window
 GLFWwindow* createWindow() {
@@ -125,6 +126,9 @@ int main() {
         ImGuiIO& io = ImGui::GetIO();
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;  // Enable Keyboard Controls
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;   // Enable Gamepad Controls
+        ImFont* font = io.Fonts->AddFontFromFileTTF( // Custom Font
+            fontPath,
+            16.0f);
 
         // Setup Platform/Renderer backends
         ImGui_ImplGlfw_InitForOpenGL(window, true);

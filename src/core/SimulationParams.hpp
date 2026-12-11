@@ -46,7 +46,7 @@ struct SimulationParams {
     TimeStepMode timeStepMode = TimeStepMode::Fixed;                              // step time mode
     ParticleSamplingMode particleSamplingMode = ParticleSamplingMode::BySpacing;  // sampling mode when initialize particles
     SearchEngineType searchEngineType = SearchEngineType::HashGrid;
-    DebugMode debugMode = DebugMode::LocalDensity;
+    DebugMode debugMode = DebugMode::Velocity;
 
     float particleSpacing = 0.125f;            // particle spacing when initialize particles
     float fixedTimeStep = 1.0f / 120.0f;       // simulation fixed step time
