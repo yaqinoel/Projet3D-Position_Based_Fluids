@@ -1,9 +1,14 @@
 #include "SimulationManager.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
 #include <glm/gtc/constants.hpp>
+
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 // sample the initial state and build a solver for this scene
 RunningScene::RunningScene(
@@ -17,13 +22,59 @@ RunningScene::RunningScene(
 
 // initialize the manager with its first scene and settings
 SimulationManager::SimulationManager(SimulationScene scene, SimulationParams settings)
-    : params(settings), running(std::move(scene), params) {}
+    : params(settings), running(std::make_unique<RunningScene>(std::move(scene), params)) {
+    if (params.openMPThreads <= 0) {
+#ifdef _OPENMP
+        params.openMPThreads = omp_get_max_threads();
+#else
+        params.openMPThreads = 1;
+#endif
+    }
+    applyOpenMPSettings();
+}
+
+// report whether this build supports openmp
+bool SimulationManager::isOpenMPAvailable() {
+#ifdef _OPENMP
+    return true;
+#else
+    return false;
+#endif
+}
+
+// report whether multithreading is enabled in the settings and supported by this build
+bool SimulationManager::isOpenMPEnabled() const {
+    return isOpenMPAvailable() && params.useOpenMP;
+}
+
+// return the requested thread count for the enabled setting
+int SimulationManager::getOpenMPThreadCount() const {
+    return params.openMPThreads;
+}
+
+// change the openmp setting without resetting the current scene
+void SimulationManager::setOpenMPEnabled(bool enabled) {
+    params.useOpenMP = enabled;
+    applyOpenMPSettings();
+}
+
+// store a positive thread count and apply it if enabled
+void SimulationManager::setOpenMPThreadCount(int threadCount) {
+    params.openMPThreads = std::max(1, threadCount);
+    applyOpenMPSettings();
+}
+
+// apply the thread count to openmp regions started by the calling thread
+void SimulationManager::applyOpenMPSettings() const {
+#ifdef _OPENMP
+    omp_set_num_threads(params.useOpenMP ? params.openMPThreads : 1);
+#endif
+}
 
 // replace the running scene and pause at its initial state
 void SimulationManager::applyScene(SimulationScene scene) {
     // initialize the replacement before changing the active scene
-    RunningScene next(std::move(scene), params);
-    running = std::move(next);
+    running = std::make_unique<RunningScene>(std::move(scene), params);
     debugFields.clear();
     colliderScaleCycleTime = 0.0;
     isPaused = true;
@@ -32,11 +83,11 @@ void SimulationManager::applyScene(SimulationScene scene) {
 
 // restore the initial particles, colliders, and simulation clock
 void SimulationManager::reset() {
-    running.solver.setParticles(running.initialParticles);
+    running->solver.setParticles(running->initialParticles);
     for (auto& entry : debugFields) {
         entry.second.valid = false;
     }
-    running.activeColliders = running.scene.getColliders();
+    running->activeColliders = running->scene.getColliders();
     colliderScaleCycleTime = 0.0;
     isPaused = true;
     stepRequested = false;
@@ -58,8 +109,8 @@ void SimulationManager::advanceColliderScale(double dt) {
         }
     };
 
-    const auto& initial = running.scene.getColliders();
-    auto& active = running.activeColliders;
+    const auto& initial = running->scene.getColliders();
+    auto& active = running->activeColliders;
     setScale(active.planes, initial.planes);
     setScale(active.boxContainers, initial.boxContainers);
     setScale(active.sphereContainers, initial.sphereContainers);
@@ -68,6 +119,8 @@ void SimulationManager::advanceColliderScale(double dt) {
 
 // advance the simulation when running or when a single step is requested
 void SimulationManager::updateSimulation(float /*frameDt*/) {
+    // apply the policy before simulation and the following particle upload
+    applyOpenMPSettings();
     if (isPaused && !stepRequested) {
         return;
     }
@@ -77,7 +130,7 @@ void SimulationManager::updateSimulation(float /*frameDt*/) {
 
     for (int i = 0; i < params.num_substeps; i++) {
         advanceColliderScale(subdt);
-        running.solver.step(subdt, running.activeColliders);
+        running->solver.step(subdt, running->activeColliders);
     }
     for (auto& [mode, field] : debugFields) {
         if (mode != DebugMode::InitialHeight) {
@@ -89,12 +142,12 @@ void SimulationManager::updateSimulation(float /*frameDt*/) {
 
 // return the current particles for rendering
 const std::vector<Particle>& SimulationManager::getParticles() const {
-    return running.solver.getParticles();
+    return running->solver.getParticles();
 }
 
 // return the current collider poses used by the solver
 const ColliderSet& SimulationManager::getColliders() const {
-    return running.activeColliders;
+    return running->activeColliders;
 }
 
 // toggle pause state
@@ -117,14 +170,14 @@ const std::vector<float>* SimulationManager::getDebugValues(DebugMode mode) {
     }
 
     if (mode == DebugMode::InitialHeight) {
-        const float bottomY = running.fluidBounds.min.y;
-        field.values.resize(running.initialParticles.size());
-        for (std::size_t i = 0; i < running.initialParticles.size(); ++i) {
-            field.values[i] = running.initialParticles[i].position.y - bottomY;
+        const float bottomY = running->fluidBounds.min.y;
+        field.values.resize(running->initialParticles.size());
+        for (std::size_t i = 0; i < running->initialParticles.size(); ++i) {
+            field.values[i] = running->initialParticles[i].position.y - bottomY;
         }
         field.valid = true;
     } else {
-        field.valid = running.solver.readDebugValues(mode, field.values);
+        field.valid = running->solver.readDebugValues(mode, field.values);
     }
     return field.valid ? &field.values : nullptr;
 }

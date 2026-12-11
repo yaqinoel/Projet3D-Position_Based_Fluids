@@ -1,5 +1,6 @@
 #include "ParticleRender.hpp"
 
+#include <cstddef>
 #include <stdexcept>
 
 // constructor for particle render
@@ -39,14 +40,18 @@ void ParticleRender::upload(const std::vector<Particle>& particles,
         throw std::invalid_argument("Each particle needs one debug value");
     }
 
-    vertexData.clear();
-    vertexData.reserve(particles.size() * 4);
-    for (std::size_t i = 0; i < particles.size(); ++i) {
+    const auto count = static_cast<std::ptrdiff_t>(particles.size());
+    vertexData.resize(particles.size() * 4);
+#ifdef _OPENMP
+    #pragma omp parallel for schedule(static) if(count >= 512)
+#endif
+    for (std::ptrdiff_t i = 0; i < count; ++i) {
         const auto& position = particles[i].position;
-        vertexData.push_back(position.x);
-        vertexData.push_back(position.y);
-        vertexData.push_back(position.z);
-        vertexData.push_back(debugValues ? (*debugValues)[i] : 0.0f);
+        const std::size_t base = 4 * i;
+        vertexData[base] = position.x;
+        vertexData[base + 1] = position.y;
+        vertexData[base + 2] = position.z;
+        vertexData[base + 3] = debugValues ? (*debugValues)[i] : 0.0f;
     }
 
     const auto sizeInBytes = static_cast<GLsizeiptr>(vertexData.size() * sizeof(float));

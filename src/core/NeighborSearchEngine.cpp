@@ -56,7 +56,11 @@ NeighborSearchEngineHashGrid::NeighborSearchEngineHashGrid(float radius, std::si
 
 // mapping particles position to (0 - numParticles-1)
 void NeighborSearchEngineHashGrid::calculateHashCoord(const std::vector<glm::vec3>& positions) {
-    for (std::size_t i = 0; i < numParticles; i++) {
+    const auto particleCount = static_cast<std::ptrdiff_t>(numParticles);
+#ifdef _OPENMP
+    #pragma omp parallel for schedule(static) if(particleCount >= 512)
+#endif
+    for (std::ptrdiff_t i = 0; i < particleCount; ++i) {
         std::tuple<int, int, int> cellCoord = positionToCellCoord(positions[i]);
         std::size_t hash = cellCoordToHash(std::get<0>(cellCoord), std::get<1>(cellCoord), std::get<2>(cellCoord));
         particleHashCoords[i] = hash;
@@ -83,8 +87,12 @@ std::size_t NeighborSearchEngineHashGrid::cellCoordToHash(int i, int j, int k) {
 // sort particles index by bucket number
 void NeighborSearchEngineHashGrid::sortIndex() {
     std::vector<HashIndexPair> pairs(numParticles);
-    for (std::size_t i = 0; i < numParticles; ++i) {
-        pairs[i] = HashIndexPair{i, particleHashCoords[i]};
+    const auto particleCount = static_cast<std::ptrdiff_t>(numParticles);
+#ifdef _OPENMP
+    #pragma omp parallel for schedule(static) if(particleCount >= 512)
+#endif
+    for (std::ptrdiff_t i = 0; i < particleCount; ++i) {
+        pairs[i] = HashIndexPair{static_cast<std::size_t>(i), particleHashCoords[i]};
     }
     std::sort(pairs.begin(), pairs.end(), [](const HashIndexPair& a, const HashIndexPair& b) {
         return a.hash < b.hash;
@@ -137,7 +145,12 @@ void NeighborSearchEngineHashGrid::runSearch(const std::vector<glm::vec3> &posit
     }
 
     // for every particles
-    for (std::size_t p = 0; p < numParticles; p++) {
+    const auto particleCount = static_cast<std::ptrdiff_t>(numParticles);
+#ifdef _OPENMP
+    #pragma omp parallel for schedule(static) if(particleCount >= 512)
+#endif
+    for (std::ptrdiff_t index = 0; index < particleCount; ++index) {
+        const auto p = static_cast<std::size_t>(index);
         std::tuple<int, int, int> cellCoord = positionToCellCoord(positions[p]);
         auto& particle = positions[p];
         std::array<std::size_t, 27> visitedBuckets;

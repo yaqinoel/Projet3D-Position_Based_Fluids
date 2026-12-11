@@ -11,7 +11,8 @@
 
 class PBFSolver {
 public:
-    explicit PBFSolver(const float density, const std::vector<Particle>& initialParticles, SimulationParams params);
+    explicit PBFSolver(float density, const std::vector<Particle>& initialParticles, const SimulationParams& params);
+    PBFSolver(float density, const std::vector<Particle>& initialParticles, const SimulationParams&& params) = delete;
 
     void step(float dt, const ColliderSet& colliders);
 
@@ -21,6 +22,9 @@ public:
     [[nodiscard]] bool readDebugValues(DebugMode mode, std::vector<float>& values) const;
 
 private:
+    void prepareCollisionRngs(std::size_t threadCount);
+    std::mt19937& collisionRngForThread();
+
     float restDensity;
     std::size_t numParticles;
     std::vector<Particle> particles;    // particles during the simulation
@@ -34,9 +38,9 @@ private:
     std::vector<float> lamda;
     std::vector<float> density;
     std::vector<float> constraintDensity;
-    SimulationParams params; // parameters for simulation
+    const SimulationParams& params; // owned by the caller and must outlive the solver
     std::unique_ptr<NeighborSearchEngine> searchEngine;
     static constexpr std::mt19937::result_type collisionSeed = 42;
-    std::mt19937 collisionRng{collisionSeed};
+    std::vector<std::mt19937> collisionRngs;
     bool hasStepData = false;
 };

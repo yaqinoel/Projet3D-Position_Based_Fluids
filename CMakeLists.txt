@@ -38,6 +38,13 @@ target_include_directories(pbf_core PUBLIC
 target_compile_features(pbf_core PUBLIC cxx_std_17)
 target_link_libraries(pbf_core PUBLIC glm::glm PRIVATE tinyobjloader)
 
+# enable the experimental cpu parallel path
+option(PBF_ENABLE_OPENMP "Allow OpenMP" ON)
+if(PBF_ENABLE_OPENMP)
+    find_package(OpenMP REQUIRED COMPONENTS CXX)
+    target_link_libraries(pbf_core PUBLIC OpenMP::OpenMP_CXX)
+endif()
+
 
 # ancien projet, pas toucher
 # project executable target

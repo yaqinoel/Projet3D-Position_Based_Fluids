@@ -92,7 +92,7 @@ glm::vec3 ColliderSet::projectPosition(const glm::vec3& from, glm::vec3 predicte
 
         if (normal == glm::vec3(0.0f)) break;
 
-        std::uniform_real_distribution<float> dist(0.0f, 0.001f);
+        std::uniform_real_distribution<float> dist(0.0f, 0.0005f);
 
         const auto remaining = (1.0f - fraction) * motion;
         start += fraction * motion + contactOffset * normal;

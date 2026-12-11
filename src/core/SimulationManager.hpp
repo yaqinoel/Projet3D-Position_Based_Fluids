@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <memory>
 
 #include "PBFSolver.hpp"
 #include "SimulationDebug.hpp"
@@ -10,6 +11,7 @@
 
 struct RunningScene {
     RunningScene(SimulationScene definition, const SimulationParams& params);
+    RunningScene(SimulationScene definition, const SimulationParams&& params) = delete;
 
     SimulationScene scene;
     std::vector<Particle> initialParticles;
@@ -26,6 +28,12 @@ struct DebugFieldData {
 class SimulationManager {
 public:
     explicit SimulationManager(SimulationScene scene, SimulationParams settings);
+
+    // keep the settings at a stable address for the running solver
+    SimulationManager(const SimulationManager&) = delete;
+    SimulationManager& operator=(const SimulationManager&) = delete;
+    SimulationManager(SimulationManager&&) = delete;
+    SimulationManager& operator=(SimulationManager&&) = delete;
     void applyScene(SimulationScene scene);
     void reset();
     void updateSimulation(float dt);
@@ -35,13 +43,20 @@ public:
     void oneStepRequest();
     const std::vector<float>* getDebugValues(DebugMode mode);
 
+    [[nodiscard]] static bool isOpenMPAvailable();
+    [[nodiscard]] bool isOpenMPEnabled() const;
+    [[nodiscard]] int getOpenMPThreadCount() const;
+    void setOpenMPEnabled(bool enabled);
+    void setOpenMPThreadCount(int threadCount);
+
 private:
     void advanceColliderScale(double dt);
+    void applyOpenMPSettings() const;
 
     bool isPaused = true;
     bool stepRequested = false;
     double colliderScaleCycleTime = 0.0;
     SimulationParams params;
-    RunningScene running;
+    std::unique_ptr<RunningScene> running;
     std::map<DebugMode, DebugFieldData> debugFields;
 };

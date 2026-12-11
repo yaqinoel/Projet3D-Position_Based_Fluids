@@ -1,4 +1,5 @@
 #include <cmath>
+#include <cstddef>
 #include <iostream>
 #include <stdexcept>
 
@@ -7,6 +8,10 @@
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
+
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 
 namespace {
@@ -26,7 +31,7 @@ std::unique_ptr<NeighborSearchEngine> createSearchEngine(
 } // namespace
 
 // initialize solver with particles
-PBFSolver::PBFSolver(const float density, const std::vector<Particle>& initialParticles, SimulationParams params)
+PBFSolver::PBFSolver(float density, const std::vector<Particle>& initialParticles, const SimulationParams& params)
     : restDensity(density),
     numParticles(initialParticles.size()),
     particles(initialParticles),
@@ -53,6 +58,29 @@ PBFSolver::PBFSolver(const float density, const std::vector<Particle>& initialPa
 }
 
 
+// prepare one random engine per thread before either collision loop
+void PBFSolver::prepareCollisionRngs(std::size_t threadCount) {
+    collisionRngs.reserve(threadCount);
+    if (collisionRngs.empty()) {
+        // keep the original random sequence for serial execution
+        collisionRngs.emplace_back(collisionSeed);
+    }
+    while (collisionRngs.size() < threadCount) {
+        const auto threadIndex = static_cast<std::mt19937::result_type>(collisionRngs.size());
+        std::seed_seq seed{collisionSeed, threadIndex};
+        collisionRngs.emplace_back(seed);
+    }
+}
+
+// get the engine reserved for this thread in the current team
+std::mt19937& PBFSolver::collisionRngForThread() {
+#ifdef _OPENMP
+    return collisionRngs[static_cast<std::size_t>(omp_get_thread_num())];
+#else
+    return collisionRngs.front();
+#endif
+}
+
 // execute simulation one step
 void PBFSolver::step(float dt, const ColliderSet& colliders) {
     if (!std::isfinite(dt) || dt <= 0.0f) {
@@ -67,15 +95,34 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
     vorticity.assign(particles.size(), glm::vec3(0.0f));
     xsphVelocityCorrection.assign(particles.size(), glm::vec3(0.0f));
 
+    const auto particleCount = static_cast<std::ptrdiff_t>(numParticles);
     std::size_t iteration = 0;
 
+    std::size_t collisionThreadCount = 1;
+#ifdef _OPENMP
+    const bool parallelCollisions = particleCount >= 512;
+    if (parallelCollisions) {
+        collisionThreadCount = static_cast<std::size_t>(omp_get_max_threads());
+    }
+#endif
+    prepareCollisionRngs(collisionThreadCount);
+
     // for all particles predict new positions
-    for (std::size_t i = 0; i < numParticles; i++) {
-        // apply forces v_i <= v_i + dt * f(x_i)
-        velocity[i] = velocity[i] + dt * params.gravity;
-        const glm::vec3 predicted = positions[i] + dt * velocity[i];
-        // resolve contacts before using the predicted positions to build neighbors
-        predictPositions[i] = colliders.projectPosition(positions[i], predicted, collisionRng);
+#ifdef _OPENMP
+    #pragma omp parallel if(parallelCollisions)
+#endif
+    {
+        auto& rng = collisionRngForThread();
+#ifdef _OPENMP
+        #pragma omp for schedule(static) nowait
+#endif
+        for (std::ptrdiff_t i = 0; i < particleCount; i++) {
+            // apply forces v_i <= v_i + dt * f(x_i)
+            velocity[i] = velocity[i] + dt * params.gravity;
+            const glm::vec3 predicted = positions[i] + dt * velocity[i];
+            // resolve contacts before using the predicted positions to build neighbors
+            predictPositions[i] = colliders.projectPosition(positions[i], predicted, rng);
+        }
     }
 
     deltaPositions.resize(particles.size());
@@ -88,7 +135,10 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
     while (iteration < params.numInteration) {
 
         // estimate density and solve each density constraint.
-        for (std::size_t i = 0; i < numParticles; ++i) {
+#ifdef _OPENMP
+        #pragma omp parallel for schedule(static) if(particleCount >= 512)
+#endif
+        for (std::ptrdiff_t i = 0; i < particleCount; ++i) {
             const glm::vec3& position = predictPositions[i];
             const auto& neighbors = searchEngine->getNeighbors(i);
             // the neighbor search excludes the particle itself.
@@ -115,7 +165,10 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
         }
 
         // compute all corrections before updating any predicted position.
-        for (std::size_t i = 0; i < numParticles; ++i) {
+#ifdef _OPENMP
+        #pragma omp parallel for schedule(static) if(particleCount >= 512)
+#endif
+        for (std::ptrdiff_t i = 0; i < particleCount; ++i) {
             const glm::vec3& position = predictPositions[i];
             const auto& neighbors = searchEngine->getNeighbors(i);
             glm::vec3 correction(0.0f);
@@ -138,22 +191,37 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
         }
 
         // apply the Jacobi correction, then resolve particle-solid contacts.
-        for (std::size_t i = 0; i < numParticles; ++i) {
-            predictPositions[i] = colliders.projectPosition(
-                predictPositions[i], predictPositions[i] + deltaPositions[i], collisionRng);
+#ifdef _OPENMP
+        #pragma omp parallel if(parallelCollisions)
+#endif
+        {
+            auto& rng = collisionRngForThread();
+#ifdef _OPENMP
+            #pragma omp for schedule(static) nowait
+#endif
+            for (std::ptrdiff_t i = 0; i < particleCount; ++i) {
+                predictPositions[i] = colliders.projectPosition(
+                    predictPositions[i], predictPositions[i] + deltaPositions[i], rng);
+            }
         }
         ++iteration;
     }
 
     // update velocity
-    for (std::size_t i = 0; i < numParticles; i++) {
+#ifdef _OPENMP
+    #pragma omp parallel for schedule(static) if(particleCount >= 512)
+#endif
+    for (std::ptrdiff_t i = 0; i < particleCount; i++) {
         velocity[i] = params.damping * (predictPositions[i] - positions[i]) / dt;
     }
 
     // vorticity confinement
     if (params.useVortivityConfinement && params.numInteration > 0) {
         // update vorticity
-        for (std::size_t i = 0; i < numParticles; i++) {
+#ifdef _OPENMP
+        #pragma omp parallel for schedule(static) if(particleCount >= 512)
+#endif
+        for (std::ptrdiff_t i = 0; i < particleCount; i++) {
             // calculate vorticity
             const auto& neighbors = searchEngine->getNeighbors(i);
             for (const std::size_t j : neighbors) {
@@ -165,7 +233,10 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
         }
 
         // update vorticity gradient and force
-        for (int i = 0; i < particles.size(); i++) {
+#ifdef _OPENMP
+        #pragma omp parallel for schedule(static) if(particleCount >= 512)
+#endif
+        for (std::ptrdiff_t i = 0; i < particleCount; ++i) {
             glm::vec3 vorticityGradient(0.0f);
             // calculate vorticity
             const auto& neighbors = searchEngine->getNeighbors(i);
@@ -187,7 +258,10 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
 
     // XSPH
     if (params.useXSPH) {
-        for (std::size_t i = 0; i < numParticles; i++) {
+#ifdef _OPENMP
+        #pragma omp parallel for schedule(static) if(particleCount >= 512)
+#endif
+        for (std::ptrdiff_t i = 0; i < particleCount; i++) {
             const auto& neighbors = searchEngine->getNeighbors(i);
             for (const std::size_t j : neighbors) {
                 const glm::vec3 offset = predictPositions[i] - predictPositions[j];
@@ -195,13 +269,19 @@ void PBFSolver::step(float dt, const ColliderSet& colliders) {
                 xsphVelocityCorrection[i] += velocityDiff * poly6Kernel(offset, params.kernelRadius);
             }
         }
-        for (int i = 0; i < particles.size(); i++) {
+#ifdef _OPENMP
+        #pragma omp parallel for schedule(static) if(particleCount >= 512)
+#endif
+        for (std::ptrdiff_t i = 0; i < particleCount; ++i) {
             velocity[i] += params.xsph_c * xsphVelocityCorrection[i];
         }
     }
 
     // update position and rewrite datas to particles
-    for (std::size_t i = 0; i < numParticles; i++) {
+#ifdef _OPENMP
+    #pragma omp parallel for schedule(static) if(particleCount >= 512)
+#endif
+    for (std::ptrdiff_t i = 0; i < particleCount; i++) {
         positions[i] = predictPositions[i];
         particles[i].position = positions[i];
         particles[i].velocity = velocity[i];
@@ -218,7 +298,8 @@ void PBFSolver::setParticles(const std::vector<Particle>& newParticles) {
         throw std::invalid_argument("Reset requires the solver's original particle count");
     }
     particles = newParticles;
-    collisionRng.seed(collisionSeed);
+    // restart the per-thread random sequences on the next step
+    collisionRngs.clear();
     hasStepData = false;
     for (std::size_t i = 0; i < numParticles; i++) {
         positions[i] = particles[i].position;
