@@ -9,6 +9,21 @@ void main() {
     if(r2 > 1.0)
         discard;
 
-    color = vec4(debugColor, 1.0);
+    vec3 L = vec3(0.0, 0.0, 1.0);
+    float k_a = 0.2; // ambient factor
+    float k_d = 0.5; // diffuse factor
+    float k_s = 0.7; // specular factor
+
+    int alpha = 10;
+    vec3 n = vec3(uv.x, -uv.y, sqrt(1 - dot(uv, uv)));
+    vec3 N = normalize(n);
+    vec3 R = 2 * dot(N, L) - L;
+    float I_a = k_a;
+    float I_d = k_d * dot(L, N);
+    float I_s = k_s * pow(dot(R, vec3(0, 0, 1)), alpha);
+    float I = I_a + I_d + I_s;
+
+    // color = vec4(debugColor, 1.0);
+    color = vec4(debugColor * I, 1.0);
 
 }
