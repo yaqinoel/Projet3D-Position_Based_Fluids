@@ -11,6 +11,12 @@ uniform bool hasDebugValues;
 uniform bool divergingColor;
 uniform int viewportHeight;
 uniform float particleRadius;
+uniform bool magnitudeScale;
+uniform bool centeredScale;
+const int colorCount = 5;
+uniform vec3 debugColors[colorCount];
+uniform vec3 missingDebugColor;
+uniform vec3 invalidDebugColor;
 
 out vec3 debugColor;
 
@@ -19,24 +25,30 @@ void main() {
     gl_Position = projectionMatrix * viewPos;
     gl_PointSize = viewportHeight * projectionMatrix[1][1] * particleRadius / gl_Position.w;
 
-    const vec3 neutralColor = vec3(0.75, 0.78, 0.81);
-    if(!hasDebugValues) {
-        debugColor = neutralColor;
+    if (!hasDebugValues) {
+        debugColor = missingDebugColor;
         return;
     }
-    if(isnan(aDebugValue) || isinf(aDebugValue)) {
-        debugColor = vec3(1.0, 0.0, 1.0);
+    if (isnan(aDebugValue) || isinf(aDebugValue)) {
+        debugColor = invalidDebugColor;
         return;
     }
 
     float range = maxDebugValue - minDebugValue;
-    float fraction = range > 0.0 ? clamp((aDebugValue - minDebugValue) / range, 0.0, 1.0) : 0.5;
-    const vec3 lowColor = vec3(0.25, 0.47, 0.93);
-    if(divergingColor) {
-        const vec3 highColor = vec3(0.97, 0.32, 0.20);
-        debugColor = fraction < 0.5 ? mix(lowColor, neutralColor, 2.0 * fraction) : mix(neutralColor, highColor, 2.0 * fraction - 1.0);
-    } else {
-        const vec3 highColor = vec3(0.59, 0.96, 1.0);
-        debugColor = mix(lowColor, highColor, fraction);
+    float fraction = range > 0.0
+        ? clamp((aDebugValue - minDebugValue) / range, 0.0, 1.0)
+        : 0.5;
+
+    // spread small magnitudes and deviations around the reference value
+    if (centeredScale) {
+        float centered = 2.0 * fraction - 1.0;
+        fraction = 0.5 + 0.5 * sign(centered) * sqrt(abs(centered));
+    } else if (magnitudeScale) {
+        fraction = sqrt(fraction);
     }
+
+    // interpolate the two color stops that bracket the value
+    float colorIndex = fraction * float(colorCount - 1);
+    int segment = min(int(colorIndex), colorCount - 2);
+    debugColor = mix(debugColors[segment], debugColors[segment + 1], colorIndex - float(segment));
 }

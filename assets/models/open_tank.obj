@@ -1,0 +1,44 @@
+# open tank with a closed material surface
+# interior spans x,z: -2 to 2; y: -4 to 4
+# wall and floor thickness: 0.1
+o OpenTank
+
+# exterior bottom and rim
+v -2.1 -4.1 -2.1
+v  2.1 -4.1 -2.1
+v  2.1 -4.1  2.1
+v -2.1 -4.1  2.1
+v -2.1  4.0 -2.1
+v  2.1  4.0 -2.1
+v  2.1  4.0  2.1
+v -2.1  4.0  2.1
+
+# interior bottom and rim
+v -2.0 -4.0 -2.0
+v  2.0 -4.0 -2.0
+v  2.0 -4.0  2.0
+v -2.0 -4.0  2.0
+v -2.0  4.0 -2.0
+v  2.0  4.0 -2.0
+v  2.0  4.0  2.0
+v -2.0  4.0  2.0
+
+# exterior faces
+f 1 2 3 4
+f 2 1 5 6
+f 3 2 6 7
+f 4 3 7 8
+f 1 4 8 5
+
+# cavity faces
+f 12 11 10 9
+f 9 10 14 13
+f 10 11 15 14
+f 11 12 16 15
+f 12 9 13 16
+
+# rim joins the inner and outer walls around the opening
+f 6 5 13 14
+f 7 6 14 15
+f 8 7 15 16
+f 5 8 16 13

@@ -6,21 +6,21 @@
 #include <imgui/imgui.h>
 
 #include <cstdlib>
-#include <glm/geometric.hpp>
-#include <glm/gtc/random.hpp>
 #include <iostream>
 #include <string>
+#include <glm/geometric.hpp>
+#include <glm/gtc/random.hpp>
+#include <utility>
 
-#include "CameraInput.hpp"
 #include "PBFSolver.hpp"
-#include "SimulationInput.hpp"
-#include "SimulationManager.hpp"
-#include "SimulationParams.hpp"
-#include "TestWindows.hpp"
-#include "render/BoxContainerRender.hpp"
+#include "render/ColliderRender.hpp"
 #include "render/Camera.hpp"
-#include "render/ParticleRender.hpp"
 #include "render/Shader.hpp"
+#include "render/ParticleRender.hpp"
+#include "CameraInput.hpp"
+#include "SimulationManager.hpp"
+#include "SimulationInput.hpp"
+#include "SimulationParams.hpp"
 
 SimulationParams settings;
 constexpr const char* fontPath = "assets/fonts/Google.ttf";
@@ -50,6 +50,7 @@ GLFWwindow* createWindow() {
 
     return window;
 }
+
 
 // create openGL context
 bool initializeOpenGL(GLFWwindow* window) {
@@ -88,33 +89,67 @@ int main() {
         ParticleRender particleRender;
 
         // simulation setting
+        SimulationParams settings;
         settings.particleSamplingMode = ParticleSamplingMode::BySpacing;
         settings.kernelRadius = 2.0f * settings.particleSpacing;
-        // settings.containerWidthCycleDuration = 1.0f;
+        settings.containerWidthCycleDuration = 2.0f;
+        // give the density constraint time to respond as the tank contracts
         // settings.particleSamplingMode = ParticleSamplingMode::ByCount;
         // settings.particleCount = 20000;
 
         // initialize simulation scene
-        SimulationScene scene{
-            Fluids{1000.0f, InitialFluidCube{{0.2f, 1.5f, -0.1f}, {1.35f, 1.25f, 1.35f}}},
-            BoxContainer{{0.0f, 0.0f, 0.0f}, {2.0f, 3.0f, 2.0f}}};
+        SimulationScene scene;
+        scene.addSphereFluid(SphereVolume{{-0.15f, 10.0f, -0.1f}, 1.2f});
+        // place the initial pool between the inner bottom and y = -1
+        scene.addBoxFluid(BoxVolume{{0.0f, 1.0f, 0.0f}, {2.0f, 2.0f, 2.0f}});
 
+        // load the tank as a solid mesh with an open cavity
+        const Transform tankTranform;
+        auto tankVolume = loadMeshVolume(shaderDir.parent_path() / "models" / "open_tank.obj");
+        const Aabb tankBounds = tankVolume.getBounds();
+        scene.getColliders().meshColliders.emplace_back(tankTranform, std::move(tankVolume));
+
+        // add a cube as an obstacle
+        Transform obstacleTransform;
+        obstacleTransform.position = {0.0f, 5.5f, 0.0f};
+        obstacleTransform.scale = glm::vec3{2.5f, 1.0f, 2.5f};
+        obstacleTransform.rotation = glm::angleAxis(glm::radians(25.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+        scene.getColliders().meshColliders.emplace_back(obstacleTransform, loadMeshVolume(shaderDir.parent_path() / "models" / "cube_obstacle.obj"));
+
+        // add a platform under tank
+        Transform planeTransform;
+        planeTransform.position = {0.0f, -5.0f, 0.0f};
+        PlaneCollider plane = {planeTransform, glm::vec3{10.0f, 10.0f,0.5f}};
+        scene.getColliders().planes.emplace_back(plane);
         Shader containerShader{shaderDir / "container.vert", shaderDir / "container.frag"};
-        BoxContainerRender containerRender;
+        ColliderRender colliderRender;
 
-        // initialize simulation manager
-        SimulationManager simulationManager(scene, settings);
+        Aabb fluidBounds;
+        scene.initialFluidBounds(fluidBounds);
+        const auto display = debugDisplay(settings.debugMode, scene.getRestDensity(), fluidBounds.max.y - fluidBounds.min.y);
+
+        // upload the color scale for the selected debug mode
+        particleShader.use();
+        particleShader.setFloat("minDebugValue", display.minValue);
+        particleShader.setFloat("maxDebugValue", display.maxValue);
+        particleShader.setVec3("debugColors[0]", display.minColor);
+        particleShader.setVec3("debugColors[1]", display.lowerMidColor);
+        particleShader.setVec3("debugColors[2]", display.midColor);
+        particleShader.setVec3("debugColors[3]", display.upperMidColor);
+        particleShader.setVec3("debugColors[4]", display.maxColor);
+        particleShader.setVec3("missingDebugColor", display.missingColor);
+        particleShader.setVec3("invalidDebugColor", display.invalidColor);
+        particleShader.setBool("magnitudeScale", display.colorScale == DebugColorScale::Magnitude);
+        particleShader.setBool("centeredScale", display.colorScale == DebugColorScale::Centered);
+
+        SimulationManager simulationManager(std::move(scene), settings);
         bindSimulationInput(window, simulationManager);
-        const auto display = debugDisplay(settings.debugMode, scene.fluids);
         const std::string title = std::string("PBF Viewer | ") + display.label;
         glfwSetWindowTitle(window, title.c_str());
 
-        // upload container to GPU
-        containerRender.upload(simulationManager.getContainer());
-
-        // frame the container from an oblique angle
-        Camera camera{scene.container.center, -125.0f, -20.0f};
-        const float containerRadius = glm::length(scene.container.halfSize);
+        // frame the box from an oblique angle.
+        Camera camera{tankTranform.toWorldPoint((tankBounds.min + tankBounds.max) * 0.5f), -125.0f, -20.0f};
+        const float containerRadius = glm::length(tankBounds.max - tankBounds.min) * 0.5f;
         camera.move({0.0f, 0.0f, -3.0f * containerRadius});
         MouseState mouse;
         CameraInputSettings cameraInput;
@@ -173,7 +208,6 @@ int main() {
             const auto* debugValues = simulationManager.getDebugValues(settings.debugMode);
             const bool sampleAvailable = debugValues != nullptr;
             particleRender.upload(simulationManager.getParticles(), debugValues);
-            containerRender.upload(simulationManager.getContainer());
 
             const glm::mat4 viewProjection = camera.projectionMatrix(aspectRatio) * camera.viewMatrix();
             const glm::mat4 viewMatrix = camera.viewMatrix();
@@ -182,12 +216,11 @@ int main() {
             // draw the container and particles using the same camera
             containerShader.use();
             containerShader.setMat4("viewProjection", viewProjection);
-            containerRender.draw();
+            colliderRender.draw(simulationManager.getColliders());
 
             particleShader.use();
-            particleShader.setFloat("minDebugValue", display.minValue);
-            particleShader.setFloat("maxDebugValue", display.maxValue);
             particleShader.setBool("hasDebugValues", sampleAvailable);
+            particleShader.setMat4("viewProjection", viewProjection);
             particleShader.setBool("divergingColor", display.diverging);
             particleShader.setMat4("projectionMatrix", projectionMatrix);
             particleShader.setMat4("viewMatrix", viewMatrix);
