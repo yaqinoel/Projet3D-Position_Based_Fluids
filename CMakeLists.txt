@@ -42,7 +42,7 @@ target_include_directories(pbf_core PUBLIC
 target_link_libraries(pbf_core PUBLIC glm::glm PRIVATE tinyobjloader)
 
 # enable the experimental cpu parallel path
-option(PBF_ENABLE_OPENMP "Allow OpenMP" ON)
+option(PBF_ENABLE_OPENMP "Allow OpenMP" OFF)
 if(PBF_ENABLE_OPENMP)
     find_package(OpenMP REQUIRED COMPONENTS CXX)
     target_link_libraries(pbf_core PUBLIC OpenMP::OpenMP_CXX)
@@ -53,47 +53,6 @@ endif()
 # project executable target
 # add_executable(Projet3D_PBF src/main.cpp)
 # target_link_libraries(Projet3D_PBF PRIVATE pbf_core)
-
-# ImGui library
-FetchContent_Declare(
-    imgui
-    GIT_REPOSITORY https://github.com/ocornut/imgui.git
-    GIT_TAG v1.93.1
-)
-
-FetchContent_MakeAvailable(imgui)
-
-find_package(OpenGL REQUIRED)
-
-# Create an imgui directory in the build folder
-file(CREATE_LINK
-    ${imgui_SOURCE_DIR}
-    ${CMAKE_BINARY_DIR}/imgui
-    SYMBOLIC
-)
-
-add_library(imgui STATIC
-    ${imgui_SOURCE_DIR}/imgui.cpp
-    ${imgui_SOURCE_DIR}/imgui_draw.cpp
-    ${imgui_SOURCE_DIR}/imgui_tables.cpp
-    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
-
-    # TODO: Enlever
-    ${imgui_SOURCE_DIR}/imgui_demo.cpp
-
-    ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
-    ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
-)
-
-target_include_directories(imgui PUBLIC
-    ${CMAKE_BINARY_DIR}
-    ${imgui_SOURCE_DIR}
-)
-
-target_link_libraries(imgui PUBLIC
-    glfw
-    OpenGL::GL
-)
 
 # GLFW app target
 option(PBF_BUILD_GLFW "Build the GLFW particle viewer" ON)
@@ -108,6 +67,37 @@ if(PBF_BUILD_GLFW)
         GIT_TAG 3.4
     )
     FetchContent_MakeAvailable(glfw)
+
+    # ImGui library
+    FetchContent_Declare(
+        imgui
+        GIT_REPOSITORY https://github.com/ocornut/imgui.git
+        GIT_TAG v1.93.1
+    )
+
+    FetchContent_MakeAvailable(imgui)
+
+    find_package(OpenGL REQUIRED)
+
+    add_library(imgui STATIC
+        ${imgui_SOURCE_DIR}/imgui.cpp
+        ${imgui_SOURCE_DIR}/imgui_draw.cpp
+        ${imgui_SOURCE_DIR}/imgui_tables.cpp
+        ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+
+        # TODO: Enlever
+        ${imgui_SOURCE_DIR}/imgui_demo.cpp
+
+        ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
+        ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
+    )
+
+    target_include_directories(imgui PUBLIC "${imgui_SOURCE_DIR}")
+
+    target_link_libraries(imgui PUBLIC
+        glfw
+        OpenGL::GL
+    )
 
     # glad library target
     add_library(pbf_glad STATIC third_party/glad/src/gl.c)

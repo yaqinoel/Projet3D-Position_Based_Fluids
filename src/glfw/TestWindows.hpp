@@ -1,14 +1,24 @@
+#pragma once
+
 #include <imgui.h>
 
+#include <algorithm>
 #include <array>
-#include <iostream>
-#include <numeric>
+#include <cstddef>
+#include <exception>
+#include <limits>
+#include <string>
+#include <type_traits>
 #include <vector>
 
-#include "core/SimulationDebug.hpp"
 #include "core/SimulationManager.hpp"
-#include "core/SimulationParams.hpp"
 
+struct SimulationPanelState {
+    SimulationParams rebuildSettings;
+    std::string error;
+};
+
+// edit an enum using the labels in the same order as its values
 template <typename Enum, std::size_t N>
 bool ComboEnum(const char* label, Enum& value,
                const std::array<const char*, N>& names) {
@@ -22,10 +32,13 @@ bool ComboEnum(const char* label, Enum& value,
     return changed;
 }
 
-inline void testWindow(SimulationManager& manager, const SimulationScene& scene, SimulationParams& params) {
-    ImGui::Begin("Simulation Manager");
+// control the current simulation and stage changes that require rebuilding
+inline void testWindow(SimulationManager& manager, SimulationPanelState& panel) {
+    if (!ImGui::Begin("Simulation Manager")) {
+        ImGui::End();
+        return;
+    }
 
-    // Play/Pause
     if (manager.isPaused()) {
         if (ImGui::Button("Resume")) {
             manager.setPause(false);
@@ -34,55 +47,117 @@ inline void testWindow(SimulationManager& manager, const SimulationScene& scene,
         if (ImGui::Button("Single Step")) {
             manager.oneStepRequest();
         }
+    } else if (ImGui::Button("Pause")) {
+        manager.setPause(true);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Restart")) {
+        manager.reset();
+        panel.error.clear();
+    }
 
-    } else {
-        if (ImGui::Button("Pause")) {
-            manager.setPause(true);
+    SimulationParams active = manager.getParams();
+    bool changed = ImGui::Checkbox("Artificial Pressure", &active.useArtificialPressure);
+    ImGui::SameLine();
+    changed |= ImGui::Checkbox("Vorticity Confinement", &active.useVorticityConfinement);
+    ImGui::SameLine();
+    changed |= ImGui::Checkbox("XSPH", &active.useXSPH);
+
+    int iterations = static_cast<int>(std::min<std::size_t>(active.numIteration, std::numeric_limits<int>::max()));
+    if (ImGui::InputInt("Iterations in solver", &iterations)) {
+        active.numIteration = static_cast<std::size_t>(std::max(0, iterations));
+        changed = true;
+    }
+
+    changed |= ComboEnum("Timestep Mode", active.timeStepMode, TimeStepModeNames);
+    changed |= ComboEnum("Debug Mode", active.debugMode, DebugModeNames);
+    changed |= ImGui::InputFloat("Fixed Time Step", &active.fixedTimeStep);
+    changed |= ImGui::InputFloat("Container Width Cycle Duration", &active.containerWidthCycleDuration);
+    changed |= ImGui::InputFloat("ε CFM", &active.epsilon_cfm);
+    changed |= ImGui::InputFloat("Damping", &active.damping);
+    changed |= ImGui::InputFloat("Smoothing Kernel Coeff", &active.s_corr_k);
+    changed |= ImGui::InputInt("SM. Power", &active.s_corr_n);
+    changed |= ImGui::InputFloat("SM. Δq", &active.coeff_delta_q);
+    changed |= ImGui::InputFloat("XSPH Visc.", &active.xsph_c);
+    changed |= ImGui::InputFloat("Display Particle Radius", &active.particleRadius);
+
+    if (changed) {
+        try {
+            manager.updateRuntimeParams(active);
+            panel.error.clear();
+        } catch (const std::exception& error) {
+            panel.error = error.what();
         }
     }
 
-    // Params
-    ImGui::Checkbox("Artificial Pressure", &params.useArtificialPressure);
-    ImGui::SameLine();
-    ImGui::Checkbox("Vorticity Confinement", &params.useVorticityConfinement);
-    ImGui::SameLine();
-    ImGui::Checkbox("XSPH", &params.useXSPH);
+    ImGui::SeparatorText("OpenMP");
+    const bool openMPAvailable = SimulationManager::isOpenMPAvailable();
+    bool openMPEnabled = manager.isOpenMPEnabled();
+    int openMPThreads = openMPAvailable ? manager.getOpenMPThreadCount() : 1;
+    const int maxOpenMPThreads = std::max(openMPThreads, SimulationManager::getOpenMPProcessorCount());
 
-    int numIteration = params.numIteration;
-    if (ImGui::InputInt("Iterations in solver", &numIteration)) {
-        params.numIteration = std::max(0, numIteration);
+    ImGui::BeginDisabled(!openMPAvailable);
+    if (ImGui::Checkbox("Enable OpenMP", &openMPEnabled)) {
+        manager.setOpenMPEnabled(openMPEnabled);
+    }
+    if (ImGui::SliderInt("Threads when enabled", &openMPThreads, 1, maxOpenMPThreads, "%d",
+                         ImGuiSliderFlags_AlwaysClamp)) {
+        manager.setOpenMPThreadCount(openMPThreads);
+    }
+    ImGui::EndDisabled();
+    if (!openMPAvailable) {
+        ImGui::TextDisabled("Build with PBF_ENABLE_OPENMP=ON to use these controls.");
     }
 
-    ComboEnum("Timestep Mode", params.timeStepMode, TimeStepModeNames);
-    ComboEnum("Particle Sampling Mode", params.particleSamplingMode, ParticleSamplingModeNames);
-    ComboEnum("Search Method", params.searchEngineType, SearchEngineTypeNames);
-    ComboEnum("Debug Mode", params.debugMode, DebugModeNames);
-
-    ImGui::InputFloat("Particle Spacing", &params.particleSpacing);
-    ImGui::InputFloat("Fixed Time Step", &params.fixedTimeStep);
-    ImGui::InputFloat("Container Width Cycle Duration", &params.containerWidthCycleDuration);
-    ImGui::InputFloat("Kernel Radius", &params.kernelRadius);
-    ImGui::InputFloat("ε CFM", &params.epsilon_cfm);
-    ImGui::InputFloat("Damping", &params.damping);
-    ImGui::InputFloat("Smoothing Kernel Coeff", &params.s_corr_k);
-    ImGui::InputInt("SM. Power", &params.s_corr_n);
-    ImGui::InputFloat("SM. Δq", &params.particleSpacing);
-    ImGui::InputFloat("XSPH Visc.", &params.particleSpacing);
-    ImGui::InputFloat("Particle Radius", &params.particleRadius);
-
-    // Reset
-    if (ImGui::Button("Restart")) {
-        manager.reset();
+    ImGui::SeparatorText("Particle Sampling and Search");
+    auto& draft = panel.rebuildSettings;
+    ComboEnum("Particle Sampling Mode", draft.particleSamplingMode, ParticleSamplingModeNames);
+    if (draft.particleSamplingMode == ParticleSamplingMode::BySpacing) {
+        ImGui::InputFloat("Particle Spacing", &draft.particleSpacing);
+    } else {
+        int count = static_cast<int>(std::min<std::size_t>(draft.particleCount, std::numeric_limits<int>::max()));
+        if (ImGui::InputInt("Particle Count", &count)) {
+            draft.particleCount = static_cast<std::size_t>(std::max(0, count));
+        }
     }
-    ImGui::SameLine();
-    if (ImGui::Button("Recreate Simulation")) {
-        manager.recreateSimulation(scene, params);
+    ComboEnum("Search Method", draft.searchEngineType, SearchEngineTypeNames);
+    ImGui::InputFloat("Kernel Radius", &draft.kernelRadius);
+
+    const bool pending = draft.particleSamplingMode != active.particleSamplingMode ||
+                         draft.particleSpacing != active.particleSpacing ||
+                         draft.particleCount != active.particleCount ||
+                         draft.searchEngineType != active.searchEngineType ||
+                         draft.kernelRadius != active.kernelRadius;
+    if (pending) {
+        ImGui::TextUnformatted("Sampling or search changes are pending.");
+    }
+    ImGui::BeginDisabled(!pending);
+    if (ImGui::Button("Apply & Rebuild")) {
+        // keep the live settings and replace only those that require a new solver
+        SimulationParams requested = manager.getParams();
+        requested.particleSamplingMode = draft.particleSamplingMode;
+        requested.particleSpacing = draft.particleSpacing;
+        requested.particleCount = draft.particleCount;
+        requested.searchEngineType = draft.searchEngineType;
+        requested.kernelRadius = draft.kernelRadius;
+        try {
+            manager.recreateSimulation(requested);
+            panel.error.clear();
+        } catch (const std::exception& error) {
+            panel.error = error.what();
+        }
+    }
+    ImGui::EndDisabled();
+    ImGui::Text("Active particles: %zu", manager.getParticles().size());
+    if (!panel.error.empty()) {
+        ImGui::TextWrapped("%s", panel.error.c_str());
     }
 
     ImGui::End();
 }
 
-inline void showStats(std::vector<float> frametimes, int offset) {
+// show the current frame rate and frame time history
+inline void showStats(const std::vector<float>& frametimes, int offset) {
     ImGui::Begin("Stats");
 
     ImGuiIO& io = ImGui::GetIO();

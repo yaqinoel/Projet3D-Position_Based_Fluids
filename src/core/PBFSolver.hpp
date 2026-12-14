@@ -19,6 +19,7 @@ public:
     [[nodiscard]]
     const std::vector<Particle>& getParticles() const;
     void setParticles(const std::vector<Particle>& particles);
+    void invalidateDebugValues();
     [[nodiscard]] bool readDebugValues(DebugMode mode, std::vector<float>& values) const;
 
 private:

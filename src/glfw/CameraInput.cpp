@@ -5,14 +5,15 @@
 #include <GLFW/glfw3.h>
 #include <glm/geometric.hpp>
 
+// apply camera input that is available to the viewer
 void updateCamera(GLFWwindow* window, Camera& camera, MouseState& mouse,
-    float frameDt, const CameraInputSettings& settings ) {
+                  float frameDt, const CameraInputSettings& settings, bool useMouse, bool useKeyboard) {
 
     // get current mouse state
     double x = 0.0;
     double y = 0.0;
     glfwGetCursorPos(window, &x, &y);
-    const bool rotating = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
+    const bool rotating = useMouse && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
 
     // rotate camera by mouse moving offset (last frame mouse position - current mouse position)
     if (rotating && mouse.rotating) {
@@ -22,6 +23,7 @@ void updateCamera(GLFWwindow* window, Camera& camera, MouseState& mouse,
     }
 
     mouse = {x, y, rotating};   // update mouse state
+    if (!useKeyboard) return;
 
     // lambda function to get input as a vector in every axis
     const auto axis = [window](int positive, int negative) {

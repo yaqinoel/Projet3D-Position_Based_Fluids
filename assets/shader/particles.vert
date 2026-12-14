@@ -8,7 +8,6 @@ uniform mat4 viewMatrix;
 uniform float minDebugValue;
 uniform float maxDebugValue;
 uniform bool hasDebugValues;
-uniform bool divergingColor;
 uniform int viewportHeight;
 uniform float particleRadius;
 uniform bool magnitudeScale;
@@ -38,6 +37,8 @@ void main() {
     float fraction = range > 0.0
         ? clamp((aDebugValue - minDebugValue) / range, 0.0, 1.0)
         : 0.5;
+
+//    debugColor = minDebugValue >  2.00 ? vec3(1.0f, 0.0f, 0.0f) : vec3(0.0f, 1.0f, 1.0f);
 
     // spread small magnitudes and deviations around the reference value
     if (centeredScale) {

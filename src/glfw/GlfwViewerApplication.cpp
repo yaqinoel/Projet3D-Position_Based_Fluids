@@ -1,10 +1,11 @@
 #include <glad/gl.h>
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-#include <imgui/backends/imgui_impl_glfw.h>
-#include <imgui/backends/imgui_impl_opengl3.h>
-#include <imgui/imgui.h>
+#include <backends/imgui_impl_glfw.h>
+#include <backends/imgui_impl_opengl3.h>
+#include <imgui.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -13,6 +14,7 @@
 #include <utility>
 
 #include "PBFSolver.hpp"
+#include "TestWindows.hpp"
 #include "render/ColliderRender.hpp"
 #include "render/Camera.hpp"
 #include "render/Shader.hpp"
@@ -21,9 +23,6 @@
 #include "SimulationManager.hpp"
 #include "SimulationInput.hpp"
 #include "SimulationParams.hpp"
-
-SimulationParams settings;
-constexpr const char* fontPath = "assets/fonts/Google.ttf";
 
 // initialize GLFW and create window
 GLFWwindow* createWindow() {
@@ -65,6 +64,24 @@ bool initializeOpenGL(GLFWwindow* window) {
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_PROGRAM_POINT_SIZE);
     return true;
+}
+
+// upload the selected field's color range and update the window title
+static void applyDebugDisplay(GLFWwindow* window, const Shader& particleShader, const DebugDisplay& display) {
+    particleShader.use();
+    particleShader.setFloat("minDebugValue", display.minValue);
+    particleShader.setFloat("maxDebugValue", display.maxValue);
+    particleShader.setVec3("debugColors[0]", display.minColor);
+    particleShader.setVec3("debugColors[1]", display.lowerMidColor);
+    particleShader.setVec3("debugColors[2]", display.midColor);
+    particleShader.setVec3("debugColors[3]", display.upperMidColor);
+    particleShader.setVec3("debugColors[4]", display.maxColor);
+    particleShader.setVec3("missingDebugColor", display.missingColor);
+    particleShader.setVec3("invalidDebugColor", display.invalidColor);
+    particleShader.setBool("magnitudeScale", display.colorScale == DebugColorScale::Magnitude);
+    particleShader.setBool("centeredScale", display.colorScale == DebugColorScale::Centered);
+    const std::string title = std::string("PBF Viewer | ") + display.label;
+    glfwSetWindowTitle(window, title.c_str());
 }
 
 static std::vector<float> frametimes(120, 0.0f);
@@ -124,28 +141,13 @@ int main() {
         Shader containerShader{shaderDir / "container.vert", shaderDir / "container.frag"};
         ColliderRender colliderRender;
 
-        Aabb fluidBounds;
-        scene.initialFluidBounds(fluidBounds);
-        const auto display = debugDisplay(settings.debugMode, scene.getRestDensity(), fluidBounds.max.y - fluidBounds.min.y);
-
-        // upload the color scale for the selected debug mode
-        particleShader.use();
-        particleShader.setFloat("minDebugValue", display.minValue);
-        particleShader.setFloat("maxDebugValue", display.maxValue);
-        particleShader.setVec3("debugColors[0]", display.minColor);
-        particleShader.setVec3("debugColors[1]", display.lowerMidColor);
-        particleShader.setVec3("debugColors[2]", display.midColor);
-        particleShader.setVec3("debugColors[3]", display.upperMidColor);
-        particleShader.setVec3("debugColors[4]", display.maxColor);
-        particleShader.setVec3("missingDebugColor", display.missingColor);
-        particleShader.setVec3("invalidDebugColor", display.invalidColor);
-        particleShader.setBool("magnitudeScale", display.colorScale == DebugColorScale::Magnitude);
-        particleShader.setBool("centeredScale", display.colorScale == DebugColorScale::Centered);
-
         SimulationManager simulationManager(std::move(scene), settings);
         bindSimulationInput(window, simulationManager);
-        const std::string title = std::string("PBF Viewer | ") + display.label;
-        glfwSetWindowTitle(window, title.c_str());
+        SimulationPanelState panel{simulationManager.getParams(), {}};
+
+        DebugMode displayedMode = simulationManager.getParams().debugMode;
+        auto display = simulationManager.getDebugDisplay(displayedMode);
+        applyDebugDisplay(window, particleShader, display);
 
         // frame the box from an oblique angle.
         Camera camera{tankTranform.toWorldPoint((tankBounds.min + tankBounds.max) * 0.5f), -125.0f, -20.0f};
@@ -161,9 +163,9 @@ int main() {
         ImGuiIO& io = ImGui::GetIO();
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;  // Enable Keyboard Controls
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;   // Enable Gamepad Controls
-        ImFont* font = io.Fonts->AddFontFromFileTTF(           // Custom Font
-            fontPath,
-            16.0f);
+        const auto fontPath = shaderDir.parent_path() / "fonts" / "Google.ttf";
+        const auto fontFilename = fontPath.string();
+        io.Fonts->AddFontFromFileTTF(reinterpret_cast<const char*>(fontFilename.c_str()), 16.0f);
 
         // Setup Platform/Renderer backends
         ImGui_ImplGlfw_InitForOpenGL(window, true);
@@ -171,12 +173,14 @@ int main() {
 
         // run loop
         while (!glfwWindowShouldClose(window)) {
+            glfwPollEvents();
             int width = 0;
             int height = 0;
             glfwGetFramebufferSize(window, &width, &height);
 
             if (width == 0 || height == 0) {
                 glfwWaitEvents();
+                lastFrameTime = glfwGetTime();
                 continue;
             }
 
@@ -187,25 +191,32 @@ int main() {
 
             // calculate frame delta
             const double now = glfwGetTime();
-            const float frameDt = static_cast<float>(std::min(now - lastFrameTime, 0.05));  // minimun frame delta = 0.05s
+            const float frameDt = static_cast<float>(std::min(now - lastFrameTime, 0.05));  // limit elapsed time after a slow frame
             lastFrameTime = now;
 
-            frametimes[frametime_offset] = ImGui::GetIO().DeltaTime * 1000.0f;
-            frametime_offset = (frametime_offset + 1) % frametimes.size();
-
-            // ImGui stuff
+            // build the control panel before advancing the simulation
             ImGui_ImplOpenGL3_NewFrame();
             ImGui_ImplGlfw_NewFrame();
             ImGui::NewFrame();
-            testWindow(simulationManager, scene, settings);
+            testWindow(simulationManager, panel);
+            frametimes[frametime_offset] = io.DeltaTime * 1000.0f;
+            frametime_offset = (frametime_offset + 1) % frametimes.size();
             showStats(frametimes, frametime_offset);
 
             // update input for camera
-            updateCamera(window, camera, mouse, frameDt, cameraInput);
+            updateCamera(window, camera, mouse, frameDt, cameraInput, !io.WantCaptureMouse, !io.WantCaptureKeyboard);
 
             // update particles and container
             simulationManager.updateSimulation(frameDt);
-            const auto* debugValues = simulationManager.getDebugValues(settings.debugMode);
+            const auto activeParams = simulationManager.getParams();
+            const auto selectedDisplay = simulationManager.getDebugDisplay(activeParams.debugMode);
+            if (activeParams.debugMode != displayedMode ||
+                selectedDisplay.minValue != display.minValue || selectedDisplay.maxValue != display.maxValue) {
+                displayedMode = activeParams.debugMode;
+                display = selectedDisplay;
+                applyDebugDisplay(window, particleShader, display);
+            }
+            const auto* debugValues = simulationManager.getDebugValues(displayedMode);
             const bool sampleAvailable = debugValues != nullptr;
             particleRender.upload(simulationManager.getParticles(), debugValues);
 
@@ -220,20 +231,21 @@ int main() {
 
             particleShader.use();
             particleShader.setBool("hasDebugValues", sampleAvailable);
-            particleShader.setMat4("viewProjection", viewProjection);
-            particleShader.setBool("divergingColor", display.diverging);
             particleShader.setMat4("projectionMatrix", projectionMatrix);
             particleShader.setMat4("viewMatrix", viewMatrix);
             particleShader.setInt("viewportHeight", height);
-            particleShader.setFloat("particleRadius", settings.particleRadius);
+            particleShader.setFloat("particleRadius", activeParams.particleRadius);
             particleRender.draw();
 
             ImGui::Render();
             ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
             glfwSwapBuffers(window);
-            glfwPollEvents();
         }
+
+        ImGui_ImplOpenGL3_Shutdown();
+        ImGui_ImplGlfw_Shutdown();
+        ImGui::DestroyContext();
     }  // deconstruct all opengl render resources
 
     glfwDestroyWindow(window);

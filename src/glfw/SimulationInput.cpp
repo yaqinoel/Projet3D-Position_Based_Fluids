@@ -3,10 +3,15 @@
 
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
+#include <imgui.h>
 
 // key call back function
 void onSimulationKey(GLFWwindow* window, int key, int, int action, int) {
     if (action != GLFW_PRESS) {
+        return;
+    }
+
+    if (ImGui::GetCurrentContext() && ImGui::GetIO().WantCaptureKeyboard) {
         return;
     }
 

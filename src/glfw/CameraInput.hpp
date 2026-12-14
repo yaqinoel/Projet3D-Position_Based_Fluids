@@ -18,4 +18,4 @@ struct CameraInputSettings {
     float mouseSensitivity = 0.20f;
 };
 
-void updateCamera(GLFWwindow* window, Camera& camera, MouseState& mouse, float dt, const CameraInputSettings& settings);
+void updateCamera(GLFWwindow* window, Camera& camera, MouseState& mouse, float dt, const CameraInputSettings& settings, bool useMouse = true, bool useKeyboard = true);

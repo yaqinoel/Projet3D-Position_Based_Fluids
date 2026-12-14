@@ -308,6 +308,11 @@ const std::vector<Particle>& PBFSolver::getParticles() const {
     return particles;
 }
 
+// mark values from a previous step as unavailable after changing how they are computed
+void PBFSolver::invalidateDebugValues() {
+    hasStepData = false;
+}
+
 // write the requested per-particle values when they are available
 bool PBFSolver::readDebugValues(DebugMode mode, std::vector<float>& values) const {
     if (mode == DebugMode::Velocity) {
@@ -335,7 +340,7 @@ bool PBFSolver::readDebugValues(DebugMode mode, std::vector<float>& values) cons
             values = density;
             return true;
         case DebugMode::Vorticity:
-            if (!params.useVorticityConfinement) return false;
+            if (!params.useVorticityConfinement || params.numIteration == 0) return false;
             writeMagnitudes(vorticity, 1.0f);
             return true;
         case DebugMode::Correction:

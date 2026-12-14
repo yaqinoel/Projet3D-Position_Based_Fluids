@@ -15,12 +15,12 @@ void main() {
     float k_s = 0.7; // specular factor
 
     int alpha = 10;
-    vec3 n = vec3(uv.x, -uv.y, sqrt(1 - dot(uv, uv)));
+    vec3 n = vec3(uv.x, -uv.y, sqrt(max(0.0, 1.0 - r2)));
     vec3 N = normalize(n);
-    vec3 R = 2 * dot(N, L) - L;
+    vec3 R = reflect(-L, N);
     float I_a = k_a;
     float I_d = k_d * dot(L, N);
-    float I_s = k_s * pow(dot(R, vec3(0, 0, 1)), alpha);
+    float I_s = k_s * pow(max(0.0, dot(R, vec3(0, 0, 1))), float(alpha));
     float I = I_a + I_d + I_s;
 
     // color = vec4(debugColor, 1.0);
