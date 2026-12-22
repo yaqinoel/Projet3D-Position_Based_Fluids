@@ -1,4 +1,6 @@
 #include "SimulationInput.hpp"
+
+#include "../render/Shader.hpp"
 #include "SimulationManager.hpp"
 
 #define GLFW_INCLUDE_NONE
@@ -15,27 +17,29 @@ void onSimulationKey(GLFWwindow* window, int key, int, int action, int) {
         return;
     }
 
-    auto& simulation = *static_cast<SimulationManager*>(glfwGetWindowUserPointer(window));
+    auto& ctx = *static_cast<InputContext*>(glfwGetWindowUserPointer(window));
 
     switch (key) {
-        case GLFW_KEY_SPACE:    // change pause state
-            simulation.togglePause();
+        case GLFW_KEY_SPACE:  // change pause state
+            ctx.simulation.togglePause();
             break;
-        case GLFW_KEY_R:    // reset simulation
-            simulation.reset();
+        case GLFW_KEY_R:  // reset simulation
+            ctx.simulation.reset();
             break;
-        case GLFW_KEY_P:    // one step execution
-            simulation.oneStepRequest();
+        case GLFW_KEY_P:  // one step execution
+            ctx.simulation.oneStepRequest();
+            break;
+        case GLFW_KEY_T:  // reload shader
+            for (Shader* shader : ctx.shaders)
+                shader->reload();
             break;
         default:
             return;
     }
-
 }
 
-
 // bind key call back
-void bindSimulationInput(GLFWwindow* window, SimulationManager& simulation) {
-    glfwSetWindowUserPointer(window, &simulation);
+void bindSimulationInput(GLFWwindow* window, InputContext& ctx) {
+    glfwSetWindowUserPointer(window, &ctx);
     glfwSetKeyCallback(window, onSimulationKey);
 }

@@ -1,6 +1,14 @@
 #pragma once
 
+#include <vector>
+
 struct GLFWwindow;
 class SimulationManager;
+class Shader;
 
-void bindSimulationInput(GLFWwindow* window, SimulationManager& simulation);
+struct InputContext {
+    SimulationManager& simulation;
+    std::vector<Shader*> shaders;
+};
+
+void bindSimulationInput(GLFWwindow* window, InputContext& ctx);

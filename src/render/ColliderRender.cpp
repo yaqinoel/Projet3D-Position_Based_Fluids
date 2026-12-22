@@ -1,8 +1,9 @@
 #include "ColliderRender.hpp"
-#include "Colliders.hpp"
 
 #include <cmath>
 #include <glm/gtc/constants.hpp>
+
+#include "Colliders.hpp"
 
 // set up the vertex array and buffer for collider lines
 ColliderRender::ColliderRender() {

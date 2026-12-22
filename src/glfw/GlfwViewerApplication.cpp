@@ -7,22 +7,22 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <iostream>
-#include <string>
 #include <glm/geometric.hpp>
 #include <glm/gtc/random.hpp>
+#include <iostream>
+#include <string>
 #include <utility>
 
-#include "PBFSolver.hpp"
-#include "TestWindows.hpp"
-#include "render/ColliderRender.hpp"
-#include "render/Camera.hpp"
-#include "render/Shader.hpp"
-#include "render/ParticleRender.hpp"
 #include "CameraInput.hpp"
-#include "SimulationManager.hpp"
+#include "DebugWindows.hpp"
+#include "PBFSolver.hpp"
 #include "SimulationInput.hpp"
+#include "SimulationManager.hpp"
 #include "SimulationParams.hpp"
+#include "render/Camera.hpp"
+#include "render/ColliderRender.hpp"
+#include "render/ParticleRender.hpp"
+#include "render/Shader.hpp"
 
 // initialize GLFW and create window
 GLFWwindow* createWindow() {
@@ -50,7 +50,6 @@ GLFWwindow* createWindow() {
     return window;
 }
 
-
 // create openGL context
 bool initializeOpenGL(GLFWwindow* window) {
     glfwMakeContextCurrent(window);
@@ -62,24 +61,25 @@ bool initializeOpenGL(GLFWwindow* window) {
     glfwSwapInterval(1);
     glClearColor(0.06f, 0.09f, 0.14f, 1.0f);
     glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
     glEnable(GL_PROGRAM_POINT_SIZE);
     return true;
 }
 
 // upload the selected field's color range and update the window title
-static void applyDebugDisplay(GLFWwindow* window, const Shader& particleShader, const DebugDisplay& display) {
-    particleShader.use();
-    particleShader.setFloat("minDebugValue", display.minValue);
-    particleShader.setFloat("maxDebugValue", display.maxValue);
-    particleShader.setVec3("debugColors[0]", display.minColor);
-    particleShader.setVec3("debugColors[1]", display.lowerMidColor);
-    particleShader.setVec3("debugColors[2]", display.midColor);
-    particleShader.setVec3("debugColors[3]", display.upperMidColor);
-    particleShader.setVec3("debugColors[4]", display.maxColor);
-    particleShader.setVec3("missingDebugColor", display.missingColor);
-    particleShader.setVec3("invalidDebugColor", display.invalidColor);
-    particleShader.setBool("magnitudeScale", display.colorScale == DebugColorScale::Magnitude);
-    particleShader.setBool("centeredScale", display.colorScale == DebugColorScale::Centered);
+static void applyDebugDisplay(GLFWwindow* window, const Shader& particleShaderPhong, const DebugDisplay& display) {
+    particleShaderPhong.use();
+    particleShaderPhong.setFloat("minDebugValue", display.minValue);
+    particleShaderPhong.setFloat("maxDebugValue", display.maxValue);
+    particleShaderPhong.setVec3("debugColors[0]", display.minColor);
+    particleShaderPhong.setVec3("debugColors[1]", display.lowerMidColor);
+    particleShaderPhong.setVec3("debugColors[2]", display.midColor);
+    particleShaderPhong.setVec3("debugColors[3]", display.upperMidColor);
+    particleShaderPhong.setVec3("debugColors[4]", display.maxColor);
+    particleShaderPhong.setVec3("missingDebugColor", display.missingColor);
+    particleShaderPhong.setVec3("invalidDebugColor", display.invalidColor);
+    particleShaderPhong.setBool("magnitudeScale", display.colorScale == DebugColorScale::Magnitude);
+    particleShaderPhong.setBool("centeredScale", display.colorScale == DebugColorScale::Centered);
     const std::string title = std::string("PBF Viewer | ") + display.label;
     glfwSetWindowTitle(window, title.c_str());
 }
@@ -102,7 +102,12 @@ int main() {
     {
         // create shader
         const auto shaderDir = std::filesystem::path{ASSET_DIR} / "shader";
-        Shader particleShader{shaderDir / "particles.vert", shaderDir / "particles.frag"};
+        Shader particleShaderPhong{shaderDir / "particles_sprite.vert", shaderDir / "particles_phong.frag"};
+        Shader particleShaderDepth{shaderDir / "particles_sprite.vert", shaderDir / "particles_depth.frag"};
+        Shader particleShaderThickness{shaderDir / "particles_sprite.vert", shaderDir / "particles_thickness.frag"};
+        Shader particleShaderSmooth{shaderDir / "particles_quad.vert", shaderDir / "particles_smooth.frag"};
+        Shader particleShaderNoise{shaderDir / "particles_sprite.vert", shaderDir / "particles_noise.frag"};
+        Shader particleShaderComposition{shaderDir / "particles_quad.vert", shaderDir / "particles_composition.frag"};
         ParticleRender particleRender;
 
         // simulation setting
@@ -136,18 +141,19 @@ int main() {
         // add a platform under tank
         Transform planeTransform;
         planeTransform.position = {0.0f, -5.0f, 0.0f};
-        PlaneCollider plane = {planeTransform, glm::vec3{10.0f, 10.0f,0.5f}};
+        PlaneCollider plane = {planeTransform, glm::vec3{10.0f, 10.0f, 0.5f}};
         scene.getColliders().planes.emplace_back(plane);
         Shader containerShader{shaderDir / "container.vert", shaderDir / "container.frag"};
         ColliderRender colliderRender;
 
         SimulationManager simulationManager(std::move(scene), settings);
-        bindSimulationInput(window, simulationManager);
+        InputContext inputContext{simulationManager, {&containerShader, &particleShaderPhong}};
+        bindSimulationInput(window, inputContext);
         SimulationPanelState panel{simulationManager.getParams(), {}};
 
         DebugMode displayedMode = simulationManager.getParams().debugMode;
         auto display = simulationManager.getDebugDisplay(displayedMode);
-        applyDebugDisplay(window, particleShader, display);
+        applyDebugDisplay(window, particleShaderPhong, display);
 
         // frame the box from an oblique angle.
         Camera camera{tankTranform.toWorldPoint((tankBounds.min + tankBounds.max) * 0.5f), -125.0f, -20.0f};
@@ -214,7 +220,7 @@ int main() {
                 selectedDisplay.minValue != display.minValue || selectedDisplay.maxValue != display.maxValue) {
                 displayedMode = activeParams.debugMode;
                 display = selectedDisplay;
-                applyDebugDisplay(window, particleShader, display);
+                applyDebugDisplay(window, particleShaderPhong, display);
             }
             const auto* debugValues = simulationManager.getDebugValues(displayedMode);
             const bool sampleAvailable = debugValues != nullptr;
@@ -229,12 +235,42 @@ int main() {
             containerShader.setMat4("viewProjection", viewProjection);
             colliderRender.draw(simulationManager.getColliders());
 
-            particleShader.use();
-            particleShader.setBool("hasDebugValues", sampleAvailable);
-            particleShader.setMat4("projectionMatrix", projectionMatrix);
-            particleShader.setMat4("viewMatrix", viewMatrix);
-            particleShader.setInt("viewportHeight", height);
-            particleShader.setFloat("particleRadius", activeParams.particleRadius);
+            const glm::vec2 range = particleRender.depthRange(viewMatrix);
+            auto applySpriteUniforms = [&](Shader& shader) {
+                shader.use();
+                shader.setBool("hasDebugValues", sampleAvailable);
+                shader.setMat4("projectionMatrix", projectionMatrix);
+                shader.setMat4("viewMatrix", viewMatrix);
+                shader.setInt("viewportHeight", height);
+                shader.setFloat("particleRadius", activeParams.particleRadius);
+                shader.setFloat("uNear", camera.nearPlane());
+                shader.setFloat("uFar", camera.farPlane());
+                shader.setFloat("uDisplayMax", range.y);
+            };
+
+            switch (activeParams.renderType) {
+                case RenderType::BlinnPhong:
+                    applySpriteUniforms(particleShaderPhong);
+                    break;
+                case RenderType::Depth:
+                    applySpriteUniforms(particleShaderDepth);
+                    break;
+                case RenderType::Thickness:
+                    applySpriteUniforms(particleShaderThickness);
+                    break;
+                case RenderType::Smooth:
+                    applySpriteUniforms(particleShaderSmooth);
+                    break;
+                case RenderType::Noise:
+                    applySpriteUniforms(particleShaderNoise);
+                    break;
+                case RenderType::Composition:
+                    applySpriteUniforms(particleShaderComposition);
+                    break;
+                default:
+                    applySpriteUniforms(particleShaderPhong);
+                    break;
+            }
             particleRender.draw();
 
             ImGui::Render();

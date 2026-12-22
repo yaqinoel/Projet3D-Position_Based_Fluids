@@ -70,7 +70,6 @@ inline void testWindow(SimulationManager& manager, SimulationPanelState& panel) 
     }
 
     changed |= ComboEnum("Timestep Mode", active.timeStepMode, TimeStepModeNames);
-    changed |= ComboEnum("Debug Mode", active.debugMode, DebugModeNames);
     changed |= ImGui::InputFloat("Fixed Time Step", &active.fixedTimeStep);
     changed |= ImGui::InputFloat("Container Width Cycle Duration", &active.containerWidthCycleDuration);
     changed |= ImGui::InputFloat("ε CFM", &active.epsilon_cfm);
@@ -79,7 +78,11 @@ inline void testWindow(SimulationManager& manager, SimulationPanelState& panel) 
     changed |= ImGui::InputInt("SM. Power", &active.s_corr_n);
     changed |= ImGui::InputFloat("SM. Δq", &active.coeff_delta_q);
     changed |= ImGui::InputFloat("XSPH Visc.", &active.xsph_c);
+
+    ImGui::SeparatorText("Rendering");
     changed |= ImGui::InputFloat("Display Particle Radius", &active.particleRadius);
+    changed |= ComboEnum("Debug Mode", active.debugMode, DebugModeNames);
+    changed |= ComboEnum("Rendering Method", active.renderType, RenderTypeNames);
 
     if (changed) {
         try {
@@ -171,8 +174,7 @@ inline void showStats(const std::vector<float>& frametimes, int offset) {
         offset,
         nullptr,
         0.0f, 100.f,
-        ImVec2(-1, 80)
-    );
+        ImVec2(-1, 80));
 
     ImGui::End();
 }

@@ -7,7 +7,8 @@ case ${1:-} in
     ;;
   
   "" | release)
-    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+    # cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DPBF_ENABLE_OPENMP=ON
     ;;
   *)
     echo "Error: Unknown arg '$1', (debug|release)" >&2

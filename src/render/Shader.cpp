@@ -1,10 +1,9 @@
 #include "Shader.hpp"
 
 #include <fstream>
+#include <glm/gtc/type_ptr.hpp>
 #include <sstream>
 #include <stdexcept>
-
-#include <glm/gtc/type_ptr.hpp>
 
 // reader shader source code from a fie
 std::string readShaderFile(const std::filesystem::path& path) {
@@ -41,13 +40,12 @@ GLuint compileShader(GLenum type, const std::filesystem::path& path) {
         return shader;
     }
 
-    char log[2048]{};   // error informations when not compiled
+    char log[2048]{};  // error informations when not compiled
     glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
     glDeleteShader(shader);
 
     throw std::runtime_error(
-        "Could not compile shader " + path.string() + "\n" + log
-    );
+        "Could not compile shader " + path.string() + "\n" + log);
 }
 
 // link vertex shader and frag shader, return program ID
@@ -73,9 +71,7 @@ GLuint linkProgram(GLuint vertex, GLuint fragment,
         glDeleteProgram(program);
 
         throw std::runtime_error(
-            "Could not link " + vertexPath.string()
-            + " and " + fragmentPath.string() + "\n" + log
-        );
+            "Could not link " + vertexPath.string() + " and " + fragmentPath.string() + "\n" + log);
     }
 
     glDetachShader(program, vertex);
@@ -83,15 +79,13 @@ GLuint linkProgram(GLuint vertex, GLuint fragment,
     return program;
 }
 
-// constructor for shader, take shader paths, return Shader instance where keep program id
-Shader::Shader(const std::filesystem::path& vertexPath,
-               const std::filesystem::path& fragPath) {
-    const GLuint vertex = compileShader(GL_VERTEX_SHADER, vertexPath);
+void Shader::build(const fs::path& vp, const fs::path& fp) {
+    const GLuint vertex = compileShader(GL_VERTEX_SHADER, vp);
     GLuint fragment = 0;
 
     try {
-        fragment = compileShader(GL_FRAGMENT_SHADER, fragPath);
-        programId = linkProgram(vertex, fragment, vertexPath, fragPath);
+        fragment = compileShader(GL_FRAGMENT_SHADER, fp);
+        programId = linkProgram(vertex, fragment, vp, fp);
     } catch (...) {
         glDeleteShader(vertex);
         if (fragment != 0) {
@@ -103,6 +97,10 @@ Shader::Shader(const std::filesystem::path& vertexPath,
     glDeleteShader(fragment);
 }
 
+// constructor for shader, take shader paths, return Shader instance where keep program id
+Shader::Shader(const fs::path& vertexPath, const fs::path& fragPath) : vp(vertexPath), fp(fragPath) {
+    build(vp, fp);
+}
 
 Shader::~Shader() {
     glDeleteProgram(programId);
@@ -112,7 +110,6 @@ Shader::~Shader() {
 void Shader::use() const {
     glUseProgram(programId);
 }
-
 
 void Shader::setBool(const std::string& name, bool value) const {
     setInt(name, value ? 1 : 0);
