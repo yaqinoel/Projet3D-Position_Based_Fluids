@@ -34,9 +34,7 @@ void main() {
     }
 
     float range = maxDebugValue - minDebugValue;
-    float fraction = range > 0.0
-        ? clamp((aDebugValue - minDebugValue) / range, 0.0, 1.0)
-        : 0.5;
+    float fraction = range > 0.0 ? clamp((aDebugValue - minDebugValue) / range, 0.0, 1.0) : 0.5;
 
 //    debugColor = minDebugValue >  2.00 ? vec3(1.0f, 0.0f, 0.0f) : vec3(0.0f, 1.0f, 1.0f);
 
