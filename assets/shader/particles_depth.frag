@@ -1,11 +1,13 @@
 #version 330 core
 
 in vec3 debugColor;
-out vec4 color;
 
 uniform float uNear;
 uniform float uFar;
 uniform float uDisplayMax;
+
+layout(location = 0) out vec4 color;
+layout(location = 1) out float outDepth;
 
 float LinearizeDepth(float depth) {
     float z = depth * 2.0 - 1.0;
@@ -20,6 +22,7 @@ void main() {
 
     // Depth test
     float dist = LinearizeDepth(gl_FragCoord.z);
+    outDepth = dist;
     float d = clamp(dist / uDisplayMax, 0.0, 1.0);
-    color = vec4(vec3(d), 1.0);
+    color = vec4(vec3(d) * debugColor, 1.0);
 }

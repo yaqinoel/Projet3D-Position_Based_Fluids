@@ -67,19 +67,19 @@ bool initializeOpenGL(GLFWwindow* window) {
 }
 
 // upload the selected field's color range and update the window title
-static void applyDebugDisplay(GLFWwindow* window, const Shader& particleShaderPhong, const DebugDisplay& display) {
-    particleShaderPhong.use();
-    particleShaderPhong.setFloat("minDebugValue", display.minValue);
-    particleShaderPhong.setFloat("maxDebugValue", display.maxValue);
-    particleShaderPhong.setVec3("debugColors[0]", display.minColor);
-    particleShaderPhong.setVec3("debugColors[1]", display.lowerMidColor);
-    particleShaderPhong.setVec3("debugColors[2]", display.midColor);
-    particleShaderPhong.setVec3("debugColors[3]", display.upperMidColor);
-    particleShaderPhong.setVec3("debugColors[4]", display.maxColor);
-    particleShaderPhong.setVec3("missingDebugColor", display.missingColor);
-    particleShaderPhong.setVec3("invalidDebugColor", display.invalidColor);
-    particleShaderPhong.setBool("magnitudeScale", display.colorScale == DebugColorScale::Magnitude);
-    particleShaderPhong.setBool("centeredScale", display.colorScale == DebugColorScale::Centered);
+static void applyDebugDisplay(GLFWwindow* window, const Shader& shader, const DebugDisplay& display) {
+    shader.use();
+    shader.setFloat("minDebugValue", display.minValue);
+    shader.setFloat("maxDebugValue", display.maxValue);
+    shader.setVec3("debugColors[0]", display.minColor);
+    shader.setVec3("debugColors[1]", display.lowerMidColor);
+    shader.setVec3("debugColors[2]", display.midColor);
+    shader.setVec3("debugColors[3]", display.upperMidColor);
+    shader.setVec3("debugColors[4]", display.maxColor);
+    shader.setVec3("missingDebugColor", display.missingColor);
+    shader.setVec3("invalidDebugColor", display.invalidColor);
+    shader.setBool("magnitudeScale", display.colorScale == DebugColorScale::Magnitude);
+    shader.setBool("centeredScale", display.colorScale == DebugColorScale::Centered);
     const std::string title = std::string("PBF Viewer | ") + display.label;
     glfwSetWindowTitle(window, title.c_str());
 }
@@ -147,7 +147,14 @@ int main() {
         ColliderRender colliderRender;
 
         SimulationManager simulationManager(std::move(scene), settings);
-        InputContext inputContext{simulationManager, {&containerShader, &particleShaderPhong}};
+        InputContext inputContext{simulationManager,
+                                  {&containerShader,
+                                   &particleShaderPhong,
+                                   &particleShaderDepth,
+                                   &particleShaderThickness,
+                                   &particleShaderSmooth,
+                                   &particleShaderNoise,
+                                   &particleShaderComposition}};
         bindSimulationInput(window, inputContext);
         SimulationPanelState panel{simulationManager.getParams(), {}};
 
@@ -237,6 +244,7 @@ int main() {
 
             const glm::vec2 range = particleRender.depthRange(viewMatrix);
             auto applySpriteUniforms = [&](Shader& shader) {
+                applyDebugDisplay(window, shader, display);
                 shader.use();
                 shader.setBool("hasDebugValues", sampleAvailable);
                 shader.setMat4("projectionMatrix", projectionMatrix);
@@ -251,27 +259,39 @@ int main() {
             switch (activeParams.renderType) {
                 case RenderType::BlinnPhong:
                     applySpriteUniforms(particleShaderPhong);
+                    particleRender.draw();
                     break;
                 case RenderType::Depth:
                     applySpriteUniforms(particleShaderDepth);
+                    particleRender.draw();
                     break;
                 case RenderType::Thickness:
+                    glEnable(GL_DEPTH_TEST);
+                    glDepthMask(GL_FALSE);
+                    glEnable(GL_BLEND);
+                    glBlendFunc(GL_ONE, GL_ONE);
                     applySpriteUniforms(particleShaderThickness);
+                    particleRender.draw();
+                    glDepthMask(GL_TRUE);
+                    glDisable(GL_BLEND);
                     break;
                 case RenderType::Smooth:
                     applySpriteUniforms(particleShaderSmooth);
+                    particleRender.draw();
                     break;
                 case RenderType::Noise:
                     applySpriteUniforms(particleShaderNoise);
+                    particleRender.draw();
                     break;
                 case RenderType::Composition:
                     applySpriteUniforms(particleShaderComposition);
+                    particleRender.draw();
                     break;
                 default:
                     applySpriteUniforms(particleShaderPhong);
+                    particleRender.draw();
                     break;
             }
-            particleRender.draw();
 
             ImGui::Render();
             ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

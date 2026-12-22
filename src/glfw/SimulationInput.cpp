@@ -6,6 +6,7 @@
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #include <imgui.h>
+#include <iostream>
 
 // key call back function
 void onSimulationKey(GLFWwindow* window, int key, int, int action, int) {
@@ -32,6 +33,7 @@ void onSimulationKey(GLFWwindow* window, int key, int, int action, int) {
         case GLFW_KEY_T:  // reload shader
             for (Shader* shader : ctx.shaders)
                 shader->reload();
+                std::cout << "Shaders reloaded!" << std::endl;
             break;
         default:
             return;
